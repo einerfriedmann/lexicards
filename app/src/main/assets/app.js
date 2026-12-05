@@ -171,7 +171,7 @@ function show(id) {
 }
 function handleAndroidBack() {
  if (pendingSharedRequest) { dismissSharedText(); return true; }
- const dialog = document.querySelector('dialog[open]'); if(dialog) { dialog.close(); return true; }
+ const dialog = document.querySelector('dialog[open]'); if(dialog) { if(dialog.id==='exampleComposer')dismissExampleComposer();else dialog.close(); return true; }
  if (!mainPages.includes(activePage)) { leaveFocus(); return true; }
  if (activePage === 'home') return false;
  show('home'); return true;

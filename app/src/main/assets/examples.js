@@ -87,13 +87,28 @@ function initializeExamples() {
   panel.addEventListener('keydown',event=>{if(['ArrowLeft','ArrowRight'].includes(event.key)){event.preventDefault();changeExample(scope,event.key==='ArrowLeft'?-1:1);}});
  }
  $('exampleComposer').addEventListener('close',()=>{
-  const advance=exampleComposer?.advance;exampleComposer=null;if(advance)advance();renderExampleDraftResume();
+  // A queued close event from an earlier dialog must not finish a newly opened composer.
+  if(!$('exampleComposer').open)dismissExampleComposer();
  });
+ $('exampleComposer').addEventListener('cancel',event=>{event.preventDefault();dismissExampleComposer();});
  for(const id of ['newExampleText','newExampleTranslation'])$(id).addEventListener('input',rememberExampleDraft);
  renderExampleDraftResume();
 }
 const EXAMPLE_DRAFT_PREFIX='lexicards-example-draft-v1:';
 let exampleComposer=null;
+// Complete the saved answer explicitly; WebView close events are only a fallback.
+function finishExampleComposer(context=exampleComposer) {
+ if(!context||context!==exampleComposer)return false;
+ exampleComposer=null;
+ const advance=context.advance;context.advance=null;
+ if($('exampleComposer').open)$('exampleComposer').close();
+ if(advance)advance();
+ renderExampleDraftResume();return true;
+}
+function dismissExampleComposer() {
+ if(exampleComposer?.saving)return false;
+ return finishExampleComposer();
+}
 function readExampleDraft(cardId) {
  try{const value=JSON.parse(localStorage.getItem(EXAMPLE_DRAFT_PREFIX+cardId)||'null');return value&&typeof value.id==='string'&&typeof value.text==='string'&&typeof value.translation==='string'?value:null;}catch{return null;}
 }
@@ -129,20 +144,22 @@ function rememberExampleDraft() {
  }catch(e){$('exampleComposerError').textContent='Черновик не сохранён: '+e.message;}
 }
 async function saveStudyExample() {
- if(!exampleComposer)return;
+ if(!exampleComposer||exampleComposer.saving||actionBusy)return;
  const context=exampleComposer,phrase=$('newExampleText').value.trim(),translation=$('newExampleTranslation').value.trim();
  if(!phrase){$('exampleComposerError').textContent='Напиши фразу с этим словом.';$('newExampleText').focus();return;}
+ context.saving=true;
  const success=await perform(async()=>{
   await mutateState(next=>{
    const card=next.cards.find(c=>c.id===context.cardId);if(!card)throw new Error('Карточка уже удалена.');
    const items=cardExamples(card);if(!items.some(e=>e.id===context.id))items.push({id:context.id,text:phrase,translation});card.examples=items;
   });
  },{onError:e=>{$('exampleComposerError').textContent='Пример не сохранён: '+e.message;}});
- if(!success)return;
+ context.saving=false;
+ if(!success){if(exampleComposer===context&&!$('exampleComposer').open)$('exampleComposer').showModal();return;}
  try{localStorage.removeItem(EXAMPLE_DRAFT_PREFIX+context.cardId);}catch{/* Stable example IDs prevent duplicate saves if draft cleanup fails. */}
  const card=db.cards.find(c=>c.id===context.cardId);
  for(const scope of ['review','deck'])if(exampleCard(scope)?.id===card.id)renderExamples(scope,card,card.examples.length-1);
- $('exampleComposer').close();showToast('Пример добавлен');
+ finishExampleComposer(context);showToast('Пример добавлен');
 }
 
 function clearExampleDrafts() {
