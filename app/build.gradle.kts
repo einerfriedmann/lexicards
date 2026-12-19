@@ -16,7 +16,12 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = 12
+        manifestPlaceholders["appLabel"] = "LexiCards New"
         versionName = "0.9.0"
+    }
+    buildTypes.getByName("debug") {
+        applicationIdSuffix = ".preview"
+        manifestPlaceholders["appLabel"] = "LexiCards Scan"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
