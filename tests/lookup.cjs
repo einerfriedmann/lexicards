@@ -59,3 +59,21 @@ test('partial response works and empty response leaves manual editor available',
  $('lookupResults').children[0].onclick();
  assert.equal($('fTranslation').value,'держать');
 });
+
+test('rank real sentences, discard duplicates, switch examples within the chosen sense',()=>{
+ const {$,ctx}=harness();
+ $('findWord').onclick();
+ ctx.lookupDone(1,{senses:[
+  {definition:'carry',example:'Can you hold my bag for a minute?'},
+  {source:'wiki',definition:'support',meaning:'держать',choices:['hold it','Can you hold my bag for a minute?', 'Please hold my coat.','https://spam.example']},
+  {source:'wiki',definition:'organise',meaning:'проводить',choices:['We hold a meeting every month.']}
+ ]});
+ const boxes=$('lookupResults').children.filter(x=>x.className==='sense-option');
+ assert.equal(boxes.length,2);
+ const box=boxes[0];
+ assert.ok(box.children.some(x=>x.textContent==='Can you hold my bag for a minute?'));
+ box.children.find(x=>x.textContent.startsWith('Другой пример')).onclick();
+ box.children.at(-1).children[0].onclick();
+ assert.equal($('fExample').value,'Please hold my coat.');
+ assert.equal($('fTranslation').value,'держать');
+});

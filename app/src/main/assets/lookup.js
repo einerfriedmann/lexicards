@@ -11,7 +11,7 @@
   results.replaceChildren();
  }
  $('fWord').addEventListener('input', () => reset());
- const toggle=$('autoFill'), info=$('autoStatus'), key='lexicards-auto-v1';
+ const toggle=$('autoFill'), info=$('autoStatus'), key='lexicards-auto-v2';
  $('openCambridge').onclick=()=>{
   const word=$('fWord').value.trim();
   if(!word || word.length>100) return notify('Сначала введи слово или короткую фразу.');
@@ -52,16 +52,16 @@
   rememberCardDraft();
  };
  function readCache(word){
-  try {return JSON.parse(localStorage.getItem('lexi-words-cache')||'[]').find(item=>item.word===word)?.data;} catch (_) {}
+  try {return JSON.parse(localStorage.getItem('lexi-words-cache')||'[]').find(item=>item.version===2 && item.word===word && Date.now()-item.at<604800000)?.data;} catch (_) {}
  }
  function cache(word,data){
   try {
    const items=JSON.parse(localStorage.getItem('lexi-words-cache')||'[]').filter(item=>item.word!==word);
-   localStorage.setItem('lexi-words-cache',JSON.stringify([{word,data},...items].slice(0,40)));
+   localStorage.setItem('lexi-words-cache',JSON.stringify([{word,data,version:2,at:Date.now()},...items].slice(0,40)));
   } catch (_) {}
  }
  toggle.onchange=()=>{
-  if (toggle.checked && !confirm('Автозаполнение для «Поделиться» отправляет слова (до 100 знаков) в MyMemory и Free Dictionary API, а примеры — в MyMemory. Последние 40 слов с подсказками сохраняются на устройстве. Включить?')) toggle.checked=false;
+  if (toggle.checked && !confirm('Автозаполнение для «Поделиться» отправляет слова (до 100 знаков) в FreeDictionaryAPI.com, dictionaryapi.dev и MyMemory, а примеры — в MyMemory. Последние 40 слов с подсказками сохраняются на устройстве. Включить?')) toggle.checked=false;
   try {localStorage.setItem(key,toggle.checked?'yes':'no');}catch(_){}
   reset();pending.clear();
   if (!toggle.checked) {try {localStorage.removeItem('lexi-words-cache');}catch(_){}}
@@ -76,7 +76,7 @@
  };
  window.resetWordLookup=()=>{reset();pending.clear();notify(enabled()?'Автозаполнение включено.':'По желанию · перевод, IPA и пример после «Поделиться».');};
  button.onclick=()=>search(false);
- function search(auto) {
+ function search(auto,online=false) {
   reset();
   const word = $('fWord').value.trim(), id = sequence, card = editing;
   if (!word || word.length > 100) return reset('Введи слово или короткую фразу до 100 знаков.');
@@ -91,22 +91,43 @@
    if (!current()) return reset();
    clearTimeout(timer);
    button.disabled = false;
-   const seen=new Set(), senses=[];
+   const seen=new Set(), sentences=new Set(), senses=[];
+   const norm=x=>x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+   const needle=norm(word);
+   function rank(sentence){
+    const n=sentence.split(/\s+/).length;
+    if(sentence.length<6 || sentence.length>180 || n<2 ||
+       /https?:|\[\[|<[^>]+>|\{\{|(^|\s)\d{4}:|[…]|\.{3}|[\t\n]/i.test(sentence))return -1;
+    const contains=(' '+norm(sentence)+' ').includes(' '+needle+' ');
+    const complete=/[.!?]["”’']?$/.test(sentence);
+    return 1+Number(contains)*3+Number(complete)*4+Number(n>=5 && n<=15)*4+Number(n>=3 && n<=22)*2;
+   }
+   const ranked=[];
    for(const raw of data.senses||[]){
     const definition=(raw.definition||'').trim();
-    if(!definition || seen.has(definition.toLowerCase())) continue;
-    seen.add(definition.toLowerCase());
-    const sentence=(raw.example||'').trim();
-    const usable=sentence.length>=6 && sentence.length<=180 && sentence.split(/\s+/).length>=2 &&
-      !/https?:|\[\[|<[^>]+>|\{\{|(^|\s)\d{4}:/i.test(sentence);
-    senses.push({...raw,definition,example:usable?sentence:''});
+    if(!definition)continue;
+    const choices=[...new Set((raw.choices||[raw.example||'']).map(x=>x.trim()).filter(x=>rank(x)>0))]
+      .sort((a,b)=>rank(b)-rank(a));
+    const example=choices[0]||'';
+    const score=(example?10+rank(example):0)+(raw.meaning?8:0)+(raw.ru?5:0);
+    ranked.push({...raw,definition,example,choices,score});
    }
-   senses.sort((a,b)=>Number(!!b.example)-Number(!!a.example));
-   senses.splice(12);
+   for(const row of data.local?ranked:ranked.sort((a,b)=>b.score-a.score)){
+    const key=norm(row.definition);
+    if(seen.has(key))continue;
+    row.choices=row.choices.filter(x=>!sentences.has(norm(x)));
+    if(row.example && !row.choices.length)continue;
+    seen.add(key);
+    row.example=row.choices[0]||'';
+    if(row.example)sentences.add(norm(row.example));
+    senses.push(row);
+    if(senses.length===12)break;
+   }
+   const wiki=senses.some(x=>x.source==='wiki');
    if (!data.translation && !data.ipa && !senses.length)
     return reset('Нет результатов. Проверь интернет или введи начальную форму слова.');
    const multiple=senses.length>1;
-   status.textContent = [data.local?'Примеры LexiCards':'Free Dictionary API',data.ipa,
+   status.textContent = [data.local?'Примеры LexiCards':wiki?'FreeDictionaryAPI.com':'Словарный поиск',data.ipa,
      !data.local && data.translation?'MyMemory · '+data.translation:'',multiple?'Выбери значение по контексту.':''].filter(Boolean).join(' · ');
    const valid=()=>current() && (first===null || first===editorFirstExampleId);
    function fill(fields){
@@ -149,13 +170,13 @@
     }
     $('wordLookup').open=false;
    }
+   if(enabled() && !data.local && senses.length)cache(word,{...data,senses});
    if(auto && enabled()){
-    if(!data.local && data.translation)cache(word,data);
     const sense=senses[0];
     const fields={fIpa:data.ipa};
     const free=!$('fExample').value.trim() && !$('fExampleRu').value.trim();
     if(!multiple){
-     fields.fTranslation=data.translation;
+     fields.fTranslation=sense?.meaning||data.translation||sense?.definition;
      if(free){fields.fExample=sense?.example;fields.fExampleRu=sense?.ru;}
     }
     fill(fields);
@@ -168,16 +189,31 @@
     const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=label;b.onclick=callback;
     parent.append(b);
    }
-   if(data.translation || data.ipa)action(results,'Вставить перевод и IPA',()=>{
+   if(data.local && window.AndroidBridge?.lookupEnglish)
+    action(results,'Ещё значения из интернета',()=>search(false,true));
+   if(wiki)action(results,'Wiktionary · CC BY-SA 4.0 ↗',()=>window.AndroidBridge?.openWiktionary?.(word));
+   if(data.translation || data.ipa)action(results,data.translation?'Вставить перевод и IPA':'Вставить IPA',()=>{
     const changed=fill({fTranslation:data.translation,fIpa:data.ipa});
     if(valid())notify(changed?'Заполнил пустые поля.':'Поля уже заполнены.');
    });
    for(const sense of senses){
     const box=document.createElement('section');box.className='sense-option';
-    const title=document.createElement('b');title.textContent=[sense.part,sense.definition].filter(Boolean).join(' · ');box.append(title);
+    const title=document.createElement('b');title.textContent=[sense.part,sense.meaning!==sense.definition?sense.meaning:'',sense.definition].filter(Boolean).join(' · ');box.append(title);
+    if(!data.local){
+     const src=document.createElement('small');
+     src.textContent=sense.source==='wiki'?'Wiktionary · FreeDictionaryAPI.com':'dictionaryapi.dev';
+     box.append(src);
+    }
     for(const line of [sense.example,sense.ru]){
      if(!line)continue;
      const p=document.createElement('p');p.textContent=line;box.append(p);
+     if(line===sense.example && sense.choices.length>1){
+      let index=0;
+      action(box,'Другой пример ('+sense.choices.length+')',()=>{
+       index=(index+1)%sense.choices.length;
+       p.textContent=sense.example=sense.choices[index];
+      });
+     }
     }
     const actions=document.createElement('div');actions.className='actions';
     action(actions,'Основное',()=>choose(sense,false));
@@ -198,8 +234,8 @@
    }
   };
   const local=window.offlineEntry?.(word);
-  if(local)return window.lookupDone(id,local);
-  if(auto){
+  if(local && !online)return window.lookupDone(id,local);
+  if(enabled()){
    const cached=readCache(word);
    if(cached) return window.lookupDone(id,cached);
   }

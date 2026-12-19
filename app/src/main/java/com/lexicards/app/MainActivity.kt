@@ -324,6 +324,13 @@ class MainActivity : ComponentActivity() {
             csvPayload = null
             return payload
         }
+        @JavascriptInterface fun openWiktionary(value: String) = runOnUiThread {
+            val term = value.trim().lowercase(Locale.ENGLISH).replace(" ", "_")
+            if (term.length !in 1..100) return@runOnUiThread
+            val url = Uri.parse("https://en.wiktionary.org/wiki/").buildUpon().appendPath(term).fragment("English").build()
+            try { startActivity(Intent(Intent.ACTION_VIEW, url)) }
+            catch (_: Exception) { notice("Не удалось открыть браузер.") }
+        }
         @JavascriptInterface fun openCambridge(value: String) = runOnUiThread {
             val word = value.trim().lowercase(Locale.ENGLISH)
             if (word.isBlank() || word.length > 100) return@runOnUiThread
