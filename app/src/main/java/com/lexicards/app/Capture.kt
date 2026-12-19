@@ -34,11 +34,18 @@ class CaptureWidget : AppWidgetProvider() {
 }
 
 class ScanTile : TileService() {
-    @Suppress("DEPRECATION")
     override fun onClick() {
         if (isLocked) return
         if (Build.VERSION.SDK_INT >= 34) startActivityAndCollapse(shortcut(this, false))
-        else startActivityAndCollapse(launch(this))
+        else launchLegacy()
+    }
+
+    // The PendingIntent overload exists only on API 34+. API 26–33 require Intent.
+    @android.annotation.SuppressLint("StartActivityAndCollapseDeprecated")
+    @Suppress("DEPRECATION")
+    private fun launchLegacy() {
+        check(Build.VERSION.SDK_INT < 34)
+        startActivityAndCollapse(launch(this))
     }
 }
 
