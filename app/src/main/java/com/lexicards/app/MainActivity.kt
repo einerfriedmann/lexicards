@@ -210,13 +210,15 @@ class MainActivity : ComponentActivity() {
                 incoming.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text
             )
         } catch (e: Exception) { notice("Не удалось принять текст: ${e.message}"); return }
+        val field = incoming.getStringExtra(ShareTarget.EXTRA_FIELD)
+            ?.takeIf { it == "word" || it == "example" }
         if (shared == null) { notice("Выдели текст и отправь его в LexiCards через «Поделиться»."); return }
         io.execute {
             try {
                 synchronized(SHARE_LOCK) {
                     val inbox = JSONArray(sharePreferences.getString("pending", "[]"))
                     check(inbox.length() < 20) { "Сначала обработай тексты, уже отправленные в LexiCards." }
-                    inbox.put(JSONObject().put("id", UUID.randomUUID().toString()).put("text", shared))
+                    inbox.put(JSONObject().put("id", UUID.randomUUID().toString()).put("text", shared).put("field", field))
                     check(sharePreferences.edit().putString("pending", inbox.toString()).commit()) {
                         "Не хватает места для сохранения текста."
                     }

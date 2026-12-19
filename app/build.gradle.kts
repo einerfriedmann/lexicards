@@ -15,13 +15,13 @@ android {
         applicationId = "com.lexicards.app.next"
         minSdk = 26
         targetSdk = 35
-        versionCode = 12
+        versionCode = 13
         manifestPlaceholders["appLabel"] = "LexiCards New"
-        versionName = "0.9.0"
+        versionName = "0.9.1"
     }
     buildTypes.getByName("debug") {
-        applicationIdSuffix = ".preview"
-        manifestPlaceholders["appLabel"] = "LexiCards Scan"
+        applicationIdSuffix = ".sharepreview"
+        manifestPlaceholders["appLabel"] = "LexiCards Share"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -49,7 +49,6 @@ android {
     }
 }
 dependencies {
-    implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("androidx.webkit:webkit:1.12.1")
     implementation("androidx.activity:activity-ktx:1.10.0")
     testImplementation("junit:junit:4.13.2")

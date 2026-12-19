@@ -112,18 +112,28 @@ function receiveSharedTextFromNative() {
   const fields = formFields();
   $('sharedTextContext').textContent = fields.word ? 'В карточку: ' + fields.word : 'В черновик новой карточки';
   $('sharedTextError').textContent = '';
+  if (payload.field === 'word' || payload.field === 'example') {
+   applySharedText(payload.field);
+   // Only a declined replacement or storage failure needs an explicit choice.
+   if (!pendingSharedRequest) return;
+  }
   $('sharedTextDialog').showModal();
  } catch (e) { alert('Не удалось принять текст: ' + e.message); }
 }
 function finishSharedRequest() {
  const id = pendingSharedRequest.id;
- $('sharedTextDialog').close(); pendingSharedRequest = null;
+ if ($('sharedTextDialog').open) $('sharedTextDialog').close();
+ pendingSharedRequest = null;
  retrySharedText(acknowledgeSharedRequest(id) ? 0 : 1000);
 }
 function applySharedText(field) {
  if (!pendingSharedRequest || !['word','example'].includes(field)) return;
  const fields = formFields(), value = pendingSharedRequest.text;
- if (field==='word' && fields[field] && fields[field] !== value && !confirm('Поле «' + (field === 'word' ? 'Слово' : 'Пример') + '» уже заполнено. Заменить его полученным текстом?')) return;
+ if (field==='word' && fields.word && fields.word !== value &&
+     !confirm('Заменить «' + fields.word + '» на «' + value + '» в текущем черновике?')) {
+  if (pendingSharedRequest.field === 'word') dismissSharedText();
+  return;
+ }
  try {
   const state = captureEnvelope();
   if(field==='example'&&(fields.example.trim()||fields.exampleRu.trim()))fields.additionalExamples.push({id:uid(),text:value,translation:''});else fields[field]=value;
@@ -145,3 +155,4 @@ function dismissSharedText() {
   writeCaptureEnvelope(state); finishSharedRequest();
  } catch (e) { $('sharedTextError').textContent = 'Не удалось закрыть: ' + e.message; }
 }
+

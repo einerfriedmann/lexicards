@@ -187,6 +187,25 @@ const server = {close() {}};
    },{id,text});
    await page.locator('#sharedTextDialog').waitFor({state:'visible'});
   }
+  await check('two Android share targets route directly and append examples without another prompt',async()=>{
+   await page.evaluate(()=>{resetForm();localStorage.setItem('test-share-inbox',JSON.stringify([
+    {id:'direct1',field:'word',text:'hold on'},
+    {id:'direct2',field:'example',text:'Hold on a minute.'},
+    {id:'direct3',field:'example',text:'Please hold on.'}
+   ]));});
+   await page.reload();await idle();
+   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('test-share-inbox')).length===0);
+   assert.equal(await page.locator('#sharedTextDialog').isVisible(),false);
+   assert.equal(await page.locator('#fWord').inputValue(),'hold on');
+   assert.equal(await page.locator('#fExample').inputValue(),'Hold on a minute.');
+   assert.equal(await page.evaluate(()=>captureEnvelope().draft.fields.additionalExamples[0].text),'Please hold on.');
+   confirmation=false;
+   await page.evaluate(()=>{localStorage.setItem('test-share-inbox',JSON.stringify([{id:'direct4',field:'word',text:'replace'}]));receiveSharedTextFromNative();});
+   confirmation=true;
+   assert.equal(await page.locator('#fWord').inputValue(),'hold on');
+   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('test-share-inbox')).length),0);
+   await page.evaluate(()=>resetForm());
+  });
   await check('cold Android share opens choice and writes only the word field',async()=>{
    sharedBefore=(await state()).cards.length;
    await page.evaluate(()=>{resetForm();localStorage.setItem('test-share-inbox',JSON.stringify([{id:'cold-word',text:'capture'}]));});
@@ -552,3 +571,4 @@ const server = {close() {}};
   console.log('All '+passed.length+' regression checks passed.');
  } finally { await browser.close(); server.close(); }
 })().catch(error=>{console.error(error);server.close();process.exitCode=1;});
+
