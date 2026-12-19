@@ -39,8 +39,10 @@
  <div class="editor-intro"><h1>Слово, которое<br>хочется запомнить.</h1><p>Добавь перевод и контекст — так проще вспомнить.</p></div>
  <div id="formError" class="inline-error hidden" role="alert"></div>
  <div class="field"><label for="fWord">Слово или выражение <span class="required-dot">*</span></label><input id="fWord" placeholder="Например, make a difference" autocomplete="off" autocapitalize="none" maxlength="20000" aria-describedby="formError"></div>
+ <label style="display:flex;align-items:center;gap:10px"><input type="checkbox" id="autoFill" style="width:22px;height:22px;accent-color:var(--accent)"> Автозаполнение EN → RU</label>
+ <p class="small" role="status" id="autoStatus">По желанию · перевод, IPA и пример после «Поделиться».</p>
  <details class="optional-fields" id="wordLookup"><summary>Подобрать перевод и пример · EN → RU</summary>
- <p class="small">Только по кнопке отправим содержимое поля «Слово» (до 100 знаков) в MyMemory и Free Dictionary API. Не вводи личные данные. Перевод может отличаться по смыслу.</p>
+ <p class="small">По кнопке или при включённом автозаполнении слово передаётся в MyMemory и Free Dictionary API, примеры для автоперевода — в MyMemory. Не вводи личные данные. Перевод может отличаться по смыслу.</p>
  <button class="secondary full-width" id="findWord" type="button">Найти в словарях</button>
  <p class="small" role="status" id="lookupStatus"></p><div id="lookupResults"></div></details>
  <div class="field"><label for="fTranslation">Перевод <span class="required-dot">*</span></label><input id="fTranslation" placeholder="Менять что-то к лучшему" maxlength="20000" aria-describedby="formError"></div>

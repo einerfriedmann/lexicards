@@ -271,7 +271,22 @@ class MainActivity : ComponentActivity() {
 
     private val lookupBusy = AtomicBoolean(false)
 
+    private val exampleTranslations = Executors.newSingleThreadExecutor()
+
     inner class NativeBridge {
+        @JavascriptInterface fun translateExample(phrase: String, request: Int) {
+            if (phrase.length > 500 || exampleTranslations.isShutdown) return
+            exampleTranslations.execute {
+                val translation = WordLookup.translate(phrase).orEmpty()
+                runOnUiThread {
+                    if (!isDestroyed && !isFinishing) {
+                        val quoted = JSONObject.quote(translation)
+                        webView.evaluateJavascript("window.exampleTranslated?.($request, $quoted)", null)
+                    }
+                }
+            }
+        }
+
         @JavascriptInterface fun lookupEnglish(word: String, request: Int): Boolean {
             if (!lookupBusy.compareAndSet(false, true)) return false
             Thread {
@@ -439,6 +454,7 @@ class MainActivity : ComponentActivity() {
         fileChooserCallback?.onReceiveValue(null); fileChooserCallback = null
         if (::webView.isInitialized) { webView.removeJavascriptInterface("AndroidBridge"); webView.destroy() }
         tts?.stop(); tts?.shutdown(); tts = null
+        exampleTranslations.shutdownNow()
         io.shutdown()
         super.onDestroy()
     }

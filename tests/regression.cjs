@@ -187,6 +187,53 @@ const server = {close() {}};
    },{id,text});
    await page.locator('#sharedTextDialog').waitFor({state:'visible'});
   }
+  await page.reload();await idle();
+  await check('0.9.1 storage opens byte-for-byte unchanged including scheduler, reviews and examples',async()=>{
+   const before=await state();
+   const bytes=await page.evaluate(async()=>{
+    const fixture=createDatabase({decks:['Archive','sub'],deckMeta:{Archive:{name:'Archive',parent:null},sub:{name:'Verbs',parent:'Archive'}},
+     cards:[{id:'unchanged',deck:'sub',word:'hold',translation:'держать',reps:9,interval:32,ease:2.3,next:1800000000000,
+      examples:[{id:'first',text:'Hold on.',translation:'Погоди.'},{id:'second',text:'Hold this.',translation:'Подержи.'}]}],
+     reviews:[{id:'r1',cardId:'unchanged',deck:'sub',at:1700000000000,known:true,interval:32,introduced:false}]});
+    const bytes=fixture.export(); fixture.close();
+    const store=await new Promise((ok,fail)=>{const req=indexedDB.open('LexiCardsStorage',1);req.onsuccess=()=>ok(req.result);req.onerror=fail;});
+    await new Promise((ok,fail)=>{const t=store.transaction('db','readwrite');t.objectStore('db').put(bytes,'lexicards-sqlite-binary');t.oncomplete=ok;t.onabort=fail;});
+    store.close();return Array.from(bytes);
+   });
+   await page.reload();await idle();
+   assert.deepEqual(await page.evaluate(async()=>Array.from(await idbGet())),bytes);
+   const restored=await state();
+   assert.equal(restored.cards[0].examples.length,2);
+   assert.equal(restored.cards[0].next,1800000000000);
+   assert.equal(restored.deckMeta.sub.parent,'Archive');
+   assert.equal(restored.reviews[0].cardId,'unchanged');
+   await page.evaluate(async original=>{await commitState(original);renderAll();},before);
+  });
+  await check('opt-in autofill writes only to the draft, respects edits and ignores stale translations',async()=>{
+   const unchanged=await page.evaluate(async()=>Array.from(await idbGet()));
+   await page.evaluate(()=>{
+    resetForm();show('add');
+    window.AndroidBridge.lookupEnglish=(word,id)=>{window.wordRequest=id;return true;};
+    window.AndroidBridge.translateExample=(text,id)=>{window.exampleRequest=id;};
+    $('autoFill').checked=true;$('autoFill').onchange();
+    $('fWord').value='read';onCardShare('word','read');
+    $('fTranslation').value='мой вариант';
+    lookupDone(wordRequest,{translation:'читать',ipa:'/riːd/',senses:[{definition:'Read a book',example:'I read often.'}]});
+    exampleTranslated(exampleRequest,'Я часто читаю.');
+   });
+   assert.equal(await page.locator('#fTranslation').inputValue(),'мой вариант');
+   assert.equal(await page.locator('#fIpa').inputValue(),'/riːd/');
+   assert.equal(await page.locator('#fExampleRu').inputValue(),'Я часто читаю.');
+   await page.evaluate(()=>{
+    resetForm();$('fWord').value='read';onCardShare('word','read');
+    $('fExample').value='A different example.';
+    exampleTranslated(exampleRequest,'Старый перевод');
+   });
+   assert.equal(await page.locator('#fTranslation').inputValue(),'читать');
+   assert.equal(await page.locator('#fExampleRu').inputValue(),'');
+   assert.deepEqual(await page.evaluate(async()=>Array.from(await idbGet())),unchanged);
+   await page.evaluate(()=>{$('autoFill').checked=false;$('autoFill').onchange();resetForm();show('home');});
+  });
   await check('two Android share targets route directly and append examples without another prompt',async()=>{
    await page.evaluate(()=>{resetForm();localStorage.setItem('test-share-inbox',JSON.stringify([
     {id:'direct1',field:'word',text:'hold on'},

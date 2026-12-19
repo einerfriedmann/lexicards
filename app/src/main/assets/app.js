@@ -215,6 +215,7 @@ function fillDeckSelect() {
  if (db.decks.includes(previous)) select.value = previous;
 }
 function resetForm() {
+ window.resetWordLookup?.();
  editing = null;editorFirstExampleId=uid();editorExamplesBase=[];renderAdditionalExamples();
  ['fWord','fTranslation','fIpa','fExample','fExampleRu'].forEach(id => { $(id).value = ''; });
  $('formTitle').textContent = 'Новая карточка';
@@ -224,7 +225,7 @@ function resetForm() {
 function editCard(id) {
  const c = db.cards.find(x => x.id === id); if (!c || !canOpenCardEdit(id)) return;
  if (captureEnvelope().draft?.editing === id) { resumeCardDraft(); return; }
- editing = id; show('add'); $('formTitle').textContent = 'Изменить карточку';
+ window.resetWordLookup?.(); editing = id; show('add'); $('formTitle').textContent = 'Изменить карточку';
  for (const [field,key] of [['fWord','word'],['fTranslation','translation'],['fIpa','ipa'],['fExample','example'],['fExampleRu','exampleRu']]) $(field).value = c[key] || '';
  $('fDeck').value = c.deck;editorFirstExampleId=c.examples[0]?.id||uid();editorExamplesBase=clone(c.examples);renderAdditionalExamples(c.examples.slice(1));
  $('optionalCardFields').open=!!(c.ipa||c.exampleRu);clearFormError();
@@ -479,3 +480,4 @@ async function importFolder(event) {
 }
 window.addEventListener('pagehide',stopSpeech);
 bootstrap();
+

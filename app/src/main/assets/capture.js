@@ -136,13 +136,15 @@ function applySharedText(field) {
  }
  try {
   const state = captureEnvelope();
-  if(field==='example'&&(fields.example.trim()||fields.exampleRu.trim()))fields.additionalExamples.push({id:uid(),text:value,translation:''});else fields[field]=value;
+  const append = field==='example' && !!(fields.example.trim()||fields.exampleRu.trim());
+  if(append)fields.additionalExamples.push({id:uid(),text:value,translation:''});else fields[field]=value;
   state.draft = {editing,fields};
   state.receivedShares = [...state.receivedShares,pendingSharedRequest.id].slice(-64);
   // Save first; a failed write leaves the old form and native inbox untouched.
   writeCaptureEnvelope(state);
   if(field==='example'){ $('fExample').value=fields.example;renderAdditionalExamples(fields.additionalExamples); }else $(CARD_FIELDS[field]).value=value;
   finishSharedRequest(); show('add');
+  window.onCardShare?.(field, value, append ? fields.additionalExamples[fields.additionalExamples.length-1].id : null);
   draftStatus('Текст добавлен в черновик. Дополни карточку и нажми «Сохранить карточку».');
   if(field==='example'&&fields.additionalExamples.length)$('additionalExamples').lastElementChild.querySelector('textarea').focus();else $(CARD_FIELDS[field]).focus();
  } catch (e) { $('sharedTextError').textContent = 'Текст не добавлен: ' + e.message + '. Повтори попытку.'; }

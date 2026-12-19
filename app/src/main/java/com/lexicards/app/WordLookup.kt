@@ -30,15 +30,22 @@ object WordLookup {
         } finally { connection.disconnect() }
     }
 
+    fun translate(value: String): String? {
+        val phrase = value.trim().replace(Regex("\\s+"), " ")
+        if (phrase.isEmpty() || phrase.toByteArray().size > 500) return null
+        return runCatching {
+            val response = JSONObject(get("https://api.mymemory.translated.net/get?langpair=en%7Cru&q=" + Uri.encode(phrase)))
+            if (response.optInt("responseStatus") != 200 || response.optBoolean("quotaFinished")) null
+            else response.getJSONObject("responseData").getString("translatedText").trim()
+                .takeIf { it.isNotBlank() && !it.startsWith("MYMEMORY WARNING", true) }
+        }.getOrNull()
+    }
+
     fun search(word: String): JSONObject {
         val result = JSONObject()
         if (word.isBlank() || word.length > 100 || word.any { it.isISOControl() }) return result
         val term = Uri.encode(word)
-        runCatching {
-            val response = JSONObject(get("https://api.mymemory.translated.net/get?langpair=en%7Cru&q=" + term))
-            if (response.optInt("responseStatus") == 200 && !response.optBoolean("quotaFinished"))
-                result.put("translation", response.getJSONObject("responseData").getString("translatedText").take(500))
-        }
+        translate(word)?.let { result.put("translation", it) }
         runCatching {
             val entries = JSONArray(get("https://api.dictionaryapi.dev/api/v2/entries/en/" + term))
             val senses = JSONArray()
