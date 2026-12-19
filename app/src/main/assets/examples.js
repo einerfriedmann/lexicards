@@ -9,12 +9,14 @@ function cardExamples(card) {
   if(!item||typeof item!=='object'||Array.isArray(item))throw new Error('Повреждён пример в карточке.');
   const id=text(item.id||'example-'+index,200),phrase=text(item.text),translation=text(item.translation);
   if(ids.has(id))throw new Error('В карточке повторяются идентификаторы примеров.');
-  ids.add(id);return {id,text:phrase,translation};
- }).filter(item=>item.text.trim()||item.translation.trim());
+  ids.add(id);
+  const meaning=text(item.meaning).trim();
+  return {id,text:phrase,translation,...(meaning?{meaning}:{})};
+ }).filter(item=>item.meaning||item.text.trim()||item.translation.trim());
 }
 let editorFirstExampleId='example-0',editorExamplesBase=[];
 function additionalEditorExamples() {
- return Array.from($('additionalExamples').children,row=>({id:row.dataset.exampleId,text:row.querySelector('[data-example-text]').value,translation:row.querySelector('[data-example-translation]').value}));
+ return Array.from($('additionalExamples').children,row=>({id:row.dataset.exampleId,meaning:row.querySelector('[data-meaning]').value,text:row.querySelector('[data-example-text]').value,translation:row.querySelector('[data-example-translation]').value}));
 }
 function editorExamples() {
  return cardExamples({examples:[{id:editorFirstExampleId,text:$('fExample').value,translation:$('fExampleRu').value},...additionalEditorExamples()]});
@@ -31,11 +33,16 @@ function appendExampleEditorRow(item={id:uid(),text:'',translation:''},focus=tru
  const phrase=document.createElement('textarea');phrase.id=phraseId;phrase.dataset.exampleText='';phrase.maxLength=20000;phrase.placeholder='Твой пример с этим словом';phrase.value=item.text||'';
  const noteLabel=document.createElement('label');noteLabel.htmlFor=noteId;noteLabel.textContent='Перевод — необязательно';
  const note=document.createElement('textarea');note.id=noteId;note.dataset.exampleTranslation='';note.maxLength=20000;note.value=item.translation||'';note.rows=2;
- row.append(heading,label,phrase,noteLabel,note);$('additionalExamples').appendChild(row);renumberExampleEditor();
- if(focus){rememberCardDraft();phrase.focus();}
+ const sense=document.createElement('input');sense.id='meaning-'+uid();sense.dataset.meaning='';sense.maxLength=20000;
+ sense.value=item.meaning||'';sense.placeholder='Оставь пустым для основного значения';
+ const senseLabel=document.createElement('label');senseLabel.htmlFor=sense.id;senseLabel.textContent='Значение в этом примере';
+ sense.addEventListener('input',renumberExampleEditor);
+ row.append(heading,senseLabel,sense,label,phrase,noteLabel,note);$('additionalExamples').appendChild(row);renumberExampleEditor();
+ if(focus){rememberCardDraft();(item.focusMeaning?sense:phrase).focus();}
+ return row;
 }
 function renumberExampleEditor() {
- Array.from($('additionalExamples').children).forEach((row,i)=>{row.querySelector('b').textContent='Пример '+(i+2);row.querySelector('button').setAttribute('aria-label','Удалить пример '+(i+2));});
+ Array.from($('additionalExamples').children).forEach((row,i)=>{row.querySelector('b').textContent=(row.querySelector('[data-meaning]').value.trim()?'Значение ':'Пример ')+(i+2);row.querySelector('button').setAttribute('aria-label','Удалить пример '+(i+2));});
 }
 function restoreExampleEditorFields(fields) {
  editorFirstExampleId=fields.firstExampleId||'example-0';
@@ -48,12 +55,19 @@ function mergeExampleEdits(base,edited,latest) {
 }
 const exampleViews={review:{cardId:null,index:0},deck:{cardId:null,index:0}};
 function exampleCard(scope) { const id=scope==='review'?current?.id:deckCurrent?.id;return db.cards.find(c=>c.id===id); }
+function studyExamples(card){
+ const items=cardExamples(card);
+ // Keep the main meaning visible even if it has no example.
+ if(items[0]?.meaning) items.unshift({text:'',translation:''});
+ return items;
+}
 function renderExamples(scope,card,index) {
- const view=exampleViews[scope],items=cardExamples(card);
+ const view=exampleViews[scope],items=studyExamples(card);
  if(view.cardId!==card.id){view.cardId=card.id;view.index=0;}
  if(index!==undefined)view.index=index;
  view.index=Math.max(0,Math.min(view.index,items.length-1));
  const item=items[view.index],review=scope==='review';
+ $(review?'backTranslation':'deckTranslation').textContent=item?.meaning||card.translation;
  $(review?'backExample':'deckExample').textContent=item?.text||'Пример пока не добавлен.';
  $(review?'backNote':'deckExampleRu').textContent=item?.translation||'';
  $(review?'reviewSpeakExample':'speakExampleBtn').classList.toggle('hidden',!item?.text.trim());
@@ -69,7 +83,7 @@ function changeExample(scope,direction) {
 }
 function speakSelectedExample(scope) {
  const card=exampleCard(scope);if(!card)return;
- const item=cardExamples(card)[exampleViews[scope].index];if(item?.text.trim())speakFallback(item.text,scope==='review'?'us':$('ygAccent').value);
+ const item=studyExamples(card)[exampleViews[scope].index];if(item?.text.trim())speakFallback(item.text,scope==='review'?'us':$('ygAccent').value);
 }
 function initializeExamples() {
  for(const scope of ['review','deck']){
@@ -158,7 +172,7 @@ async function saveStudyExample() {
  if(!success){if(exampleComposer===context&&!$('exampleComposer').open)$('exampleComposer').showModal();return;}
  try{localStorage.removeItem(EXAMPLE_DRAFT_PREFIX+context.cardId);}catch{/* Stable example IDs prevent duplicate saves if draft cleanup fails. */}
  const card=db.cards.find(c=>c.id===context.cardId);
- for(const scope of ['review','deck'])if(exampleCard(scope)?.id===card.id)renderExamples(scope,card,card.examples.length-1);
+ for(const scope of ['review','deck'])if(exampleCard(scope)?.id===card.id)renderExamples(scope,card,studyExamples(card).length-1);
  finishExampleComposer(context);showToast('Пример добавлен');
 }
 
@@ -166,3 +180,4 @@ function clearExampleDrafts() {
  try{const keys=[];for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(key.startsWith(EXAMPLE_DRAFT_PREFIX))keys.push(key);}for(const key of keys)localStorage.removeItem(key);}catch{showToast('Не удалось очистить черновики примеров');}
  renderExampleDraftResume();
 }
+

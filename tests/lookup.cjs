@@ -14,7 +14,7 @@ function harness() {
    dispatchEvent(){}
   };
  }
- const ctx = { $, editing:null, document:{createElement:()=>({})}, Event, setTimeout, clearTimeout,
+ const ctx = { $, editing:null, document:{createElement:()=>({children:[],append(x){this.children.push(x);}})}, Event, setTimeout, clearTimeout,
   rememberCardDraft(){calls.push('save');},
   AndroidBridge:{lookupEnglish(word,id){calls.push([word,id]);return true;}}
  };
@@ -32,7 +32,7 @@ test('lookup is explicit and offers an editable example without replacing a tran
  assert.deepEqual(calls,[['hold',1]]);
  ctx.lookupDone(1,{translation:'хранить',ipa:'/həʊld/',senses:[{definition:'<img>',example:'Hold on!'}]});
  assert.equal($('fExample').value,'');
- $('lookupResults').children.at(-1).onclick();
+ $('lookupResults').children.at(-1).children.at(-1).children.at(-1).onclick();
  assert.equal($('fExample').value,'Hold on!');
  assert.equal($('fTranslation').value,'держать');
  assert.equal($('fIpa').value,'/həʊld/');

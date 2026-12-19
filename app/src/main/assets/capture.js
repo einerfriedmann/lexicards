@@ -18,7 +18,7 @@ function formFields() {
  return fields;
 }
 function hasDraftText(fields) {
- return Object.keys(CARD_FIELDS).some(key => key !== 'deck' && String(fields[key] || '').trim())||(fields.additionalExamples||[]).some(e=>e.text.trim()||e.translation.trim());
+ return Object.keys(CARD_FIELDS).some(key => key !== 'deck' && String(fields[key] || '').trim())||(fields.additionalExamples||[]).some(e=>e.meaning?.trim()||e.text.trim()||e.translation.trim());
 }
 function writeCaptureEnvelope(state) {
  localStorage.setItem(CAPTURE_KEY,JSON.stringify(state));

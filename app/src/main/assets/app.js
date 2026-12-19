@@ -32,8 +32,8 @@ function normalizeState(state) {
   ids.add(id);
   const deck = text(raw.deck || 'My words', 200).trim() || 'My words';
   if (!decks.includes(deck)) decks.push(deck);
-  const examples=cardExamples(raw);
-  return {id, word, translation, deck, ipa:text(raw.ipa),examples,example:examples[0]?.text||'',exampleRu:examples[0]?.translation||'',
+  const examples=cardExamples(raw),primary=examples[0]?.meaning?null:examples[0];
+  return {id, word, translation, deck, ipa:text(raw.ipa),examples,example:primary?.text||'',exampleRu:primary?.translation||'',
    reps:Math.floor(number(raw.reps, 0, 0, 10000)), interval:number(raw.interval, 0, 0, 36500),
    ease:number(raw.ease ?? 2.5, 2.5, 1.3, 5), next:number(raw.next, 0, 0, 8640000000000000)};
  });
@@ -189,14 +189,17 @@ function renderAll() {
  fillHierarchyFilter('libraryDeckFilter'); fillHierarchyFilter('statsDeck');
  renderLibrary(); fillDeckSelect(); renderHomeSummary(); renderExampleDraftResume(); if (activePage==='stats') renderStatistics();
 }
+function translationList(card){
+ return [...new Set([card.translation,...card.examples.map(e=>e.meaning).filter(Boolean)])].join(' · ');
+}
 function renderLibrary() {
  const term=$('search').value.toLowerCase().trim(),filter=$('libraryDeckFilter').value,scope=filter?descendantKeys(filter):null;
- const cards=db.cards.filter(c=>(!scope||scope.has(c.deck))&&(libraryStatus!=='due'||due(c))&&(libraryStatus!=='new'||isNewCard(c))&&(libraryStatus!=='later'||reviewStatus(c)==='later')&&(c.word+' '+c.translation).toLowerCase().includes(term));
+ const cards=db.cards.filter(c=>(!scope||scope.has(c.deck))&&(libraryStatus!=='due'||due(c))&&(libraryStatus!=='new'||isNewCard(c))&&(libraryStatus!=='later'||reviewStatus(c)==='later')&&(c.word+' '+translationList(c)).toLowerCase().includes(term));
  $('clearSearch').classList.toggle('hidden',!$('search').value);$('libraryResultCount').textContent=cards.length+' карточек'+(filter?' · '+deckPath(filter):'');
  const elements=cards.map(c=>{
   const row=document.createElement('div');row.className='listitem library-card';
   const main=document.createElement('button');main.className='library-card-main';main.setAttribute('aria-label','Редактировать '+c.word);main.onclick=()=>editCard(c.id);
-  main.innerHTML='<b>'+esc(c.word)+'</b><span class="card-translation">'+esc(c.translation)+'</span><span class="card-location">'+esc(deckPath(c.deck))+'</span><span class="card-schedule schedule-'+reviewStatus(c)+'">'+esc(reviewDateLabel(c))+'</span>';
+  main.innerHTML='<b>'+esc(c.word)+'</b><span class="card-translation">'+esc(translationList(c))+'</span><span class="card-location">'+esc(deckPath(c.deck))+'</span><span class="card-schedule schedule-'+reviewStatus(c)+'">'+esc(reviewDateLabel(c))+'</span>';
   const actions=document.createElement('div');actions.className='library-card-actions';
   actions.append(iconButton('sound','Произнести '+c.word,()=>speakFallback(c.word,'us')),iconButton('more','Действия с карточкой '+c.word,()=>openCardActions(c.id)));
   row.append(main,actions);return row;
@@ -227,7 +230,9 @@ function editCard(id) {
  if (captureEnvelope().draft?.editing === id) { resumeCardDraft(); return; }
  window.resetWordLookup?.(); editing = id; show('add'); $('formTitle').textContent = 'Изменить карточку';
  for (const [field,key] of [['fWord','word'],['fTranslation','translation'],['fIpa','ipa'],['fExample','example'],['fExampleRu','exampleRu']]) $(field).value = c[key] || '';
- $('fDeck').value = c.deck;editorFirstExampleId=c.examples[0]?.id||uid();editorExamplesBase=clone(c.examples);renderAdditionalExamples(c.examples.slice(1));
+ $('fDeck').value = c.deck;const secondaryFirst=!!c.examples[0]?.meaning;
+ editorFirstExampleId=secondaryFirst?uid():(c.examples[0]?.id||uid());editorExamplesBase=clone(c.examples);
+ renderAdditionalExamples(c.examples.slice(secondaryFirst?0:1));
  $('optionalCardFields').open=!!(c.ipa||c.exampleRu);clearFormError();
  rememberCardDraft();
 }
@@ -385,7 +390,7 @@ function csvCards(content, forcedDeck) {
  }
  return {cards:normalizeState({decks:[],cards}).cards.map((c,i) => paths[i] ? {...c,importPath:paths[i]} : c),skipped};
 }
-function fingerprint(c) { return JSON.stringify([c.deck,c.word,c.translation,c.ipa,cardExamples(c).map(e=>[e.text,e.translation])]); }
+function fingerprint(c) { return JSON.stringify([c.deck,c.word,c.translation,c.ipa,cardExamples(c).map(e=>[e.text,e.translation,e.meaning||''])]); }
 async function appendCards(cards) {
  let added = 0, duplicates = 0;
  await mutateState(next => {

@@ -12,16 +12,22 @@
  }
  $('fWord').addEventListener('input', () => reset());
  const toggle=$('autoFill'), info=$('autoStatus'), key='lexicards-auto-v1';
+ $('openCambridge').onclick=()=>{
+  const word=$('fWord').value.trim();
+  if(!word || word.length>100) return notify('Сначала введи слово или короткую фразу.');
+  if(window.AndroidBridge?.openCambridge) AndroidBridge.openCambridge(word);
+  else window.open('https://dictionary.cambridge.org/dictionary/english-russian/'+encodeURIComponent(word.toLowerCase().replace(/\s+/g,'-')),'_blank','noopener');
+ };
  const pending=new Map();
  let counter=0;
  try { toggle.checked=localStorage.getItem(key)==='yes'; } catch (_) {}
  const enabled = () => toggle.checked && typeof editing!=='undefined';
  function notify(message){info.textContent=message;}
- function translate(phrase,rowId=null){
+ function translate(phrase,rowId=null,gloss=false){
   if (!enabled() || !window.AndroidBridge?.translateExample || !phrase.trim()) return;
   if (new TextEncoder().encode(phrase).length>500) return notify('Длинный пример оставлен без перевода.');
   const id=++counter, card=editing, first=editorFirstExampleId;
-  pending.set(id, {card,first,rowId,phrase});
+  pending.set(id, {card,first,rowId,phrase,gloss});
   setTimeout(()=>pending.delete(id),60000);
   AndroidBridge.translateExample(phrase,id);
  }
@@ -30,6 +36,13 @@
   if (!task || !enabled() || task.card!==editing || task.first!==editorFirstExampleId) return;
   const row=task.rowId && Array.from($('additionalExamples').children).find(r=>r.dataset.exampleId===task.rowId);
   if (task.rowId && !row) return;
+  if(task.gloss){
+   const dest=row?row.querySelector('[data-meaning]'):$('fTranslation');
+   if(translation && dest.value===task.phrase){
+    dest.value=translation;rememberCardDraft();
+   }
+   return;
+  }
   const src=row?row.querySelector('[data-example-text]'):$('fExample');
   const dest=row?row.querySelector('[data-example-translation]'):$('fExampleRu');
   if (src.value!==task.phrase || dest.value.trim()) return;
@@ -78,50 +91,114 @@
    if (!current()) return reset();
    clearTimeout(timer);
    button.disabled = false;
-   const senses = data.senses || [];
+   const seen=new Set(), senses=[];
+   for(const raw of data.senses||[]){
+    const definition=(raw.definition||'').trim();
+    if(!definition || seen.has(definition.toLowerCase())) continue;
+    seen.add(definition.toLowerCase());
+    const sentence=(raw.example||'').trim();
+    const usable=sentence.length>=6 && sentence.length<=180 && sentence.split(/\s+/).length>=2 &&
+      !/https?:|\[\[|<[^>]+>|\{\{|(^|\s)\d{4}:/i.test(sentence);
+    senses.push({...raw,definition,example:usable?sentence:''});
+   }
+   senses.sort((a,b)=>Number(!!b.example)-Number(!!a.example));
+   senses.splice(12);
    if (!data.translation && !data.ipa && !senses.length)
     return reset('Нет результатов. Проверь интернет или введи начальную форму слова.');
-   status.textContent = [data.translation ? 'MyMemory · ' + data.translation : 'Нет перевода',
-     data.ipa || '', senses.length ? 'Free Dictionary API' : 'Значений нет'].filter(Boolean).join(' · ');
-   if(auto && enabled()){
-    if(data.translation) cache(word,data);
-    const example=senses.find(s=>s.example)?.example;
-    const values={fTranslation:data.translation,fIpa:data.ipa,fExample:example};
-    for(const [key,value] of Object.entries(values)){
-     if(!value || $(key).value.trim() || (key==='fExample' && $('fExampleRu').value.trim())) continue;
+   const multiple=senses.length>1;
+   status.textContent = [data.local?'Примеры LexiCards':'Free Dictionary API',data.ipa,
+     !data.local && data.translation?'MyMemory · '+data.translation:'',multiple?'Выбери значение по контексту.':''].filter(Boolean).join(' · ');
+   const valid=()=>current() && (first===null || first===editorFirstExampleId);
+   function fill(fields){
+    if(!valid()) return reset('Карточка изменилась. Повтори поиск.');
+    let changed=false;
+    for(const [key,value] of Object.entries(fields)){
+     if(!value || $(key).value.trim() || (key==='fExample' && $('fExampleRu').value.trim()))continue;
      $(key).value=value;
-     if(key==='fExample') translate(value);
-     if(key==='fIpa') $('optionalCardFields').open=true;
+     $(key).dispatchEvent(new Event('input',{bubbles:true}));
+     changed=true;
     }
-    rememberCardDraft();
-    notify(data.translation?'Проверь перевод и пример перед сохранением.':'Нет перевода. Заполни его вручную.');
+    if(changed)rememberCardDraft();
+    return changed;
    }
-   function offer(label, fields) {
-    const b = document.createElement('button');
-    b.type = 'button'; b.className = 'secondary full-width'; b.textContent = label;
-    b.onclick = () => {
-     if (!current()) return reset('Слово изменилось. Повтори поиск.');
-     let updated = false;
-     for (const [key, value] of Object.entries(fields)) {
-      if (!value || $(key).value.trim()) continue;
-      $(key).value = value;
-      $(key).dispatchEvent(new Event('input',{bubbles:true}));
-      updated = true;
+   function choose(sense,additional){
+    if(!valid())return reset('Карточка изменилась. Повтори поиск.');
+    const meaning=sense.meaning || (multiple?sense.definition:data.translation||sense.definition);
+    const phrase=sense.example||'', ru=sense.ru||'';
+    const gloss=!sense.meaning && meaning===sense.definition;
+    if(additional){
+     if(additionalEditorExamples().some(e=>e.meaning===meaning && e.text===phrase) ||
+       ($('fTranslation').value===meaning && $('fExample').value===phrase)) return notify('Это значение уже добавлено.');
+     const rowId=uid();
+     appendExampleEditorRow({id:rowId,meaning,text:phrase,translation:ru},false);
+     rememberCardDraft();
+     if(!ru)translate(phrase,rowId);
+     if(gloss)translate(meaning,rowId,true);
+     notify('Значение добавлено ниже. Проверь перевод.');
+    }else{
+     const values={fTranslation:meaning,fExample:phrase,fExampleRu:ru};
+     if(Object.entries(values).some(([k,v])=>$(k).value.trim() && $(k).value!==v)
+       && !confirm('Заменить основное значение и его пример? Дополнительные значения сохранятся.'))return;
+     for(const [k,v] of Object.entries(values))$(k).value=v;
+     if(!$('fIpa').value.trim() && data.ipa)$('fIpa').value=data.ipa;
+     rememberCardDraft();
+     if(!ru)translate(phrase);
+     if(gloss)translate(meaning,null,true);
+     if(ru)$('optionalCardFields').open=true;
+     notify('Основное значение выбрано. Проверь перевод.');
+    }
+    $('wordLookup').open=false;
+   }
+   if(auto && enabled()){
+    if(!data.local && data.translation)cache(word,data);
+    const sense=senses[0];
+    const fields={fIpa:data.ipa};
+    const free=!$('fExample').value.trim() && !$('fExampleRu').value.trim();
+    if(!multiple){
+     fields.fTranslation=data.translation;
+     if(free){fields.fExample=sense?.example;fields.fExampleRu=sense?.ru;}
+    }
+    fill(fields);
+    if(data.ipa || fields.fExampleRu)$('optionalCardFields').open=true;
+    if(fields.fExample && !fields.fExampleRu)translate(fields.fExample);
+    if(multiple)$('wordLookup').open=true;
+    notify(multiple?'Несколько значений. Выбери подходящий пример.':'Проверь перевод и пример перед сохранением.');
+   }
+   function action(parent,label,callback){
+    const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=label;b.onclick=callback;
+    parent.append(b);
+   }
+   if(data.translation || data.ipa)action(results,'Вставить перевод и IPA',()=>{
+    const changed=fill({fTranslation:data.translation,fIpa:data.ipa});
+    if(valid())notify(changed?'Заполнил пустые поля.':'Поля уже заполнены.');
+   });
+   for(const sense of senses){
+    const box=document.createElement('section');box.className='sense-option';
+    const title=document.createElement('b');title.textContent=[sense.part,sense.definition].filter(Boolean).join(' · ');box.append(title);
+    for(const line of [sense.example,sense.ru]){
+     if(!line)continue;
+     const p=document.createElement('p');p.textContent=line;box.append(p);
+    }
+    const actions=document.createElement('div');actions.className='actions';
+    action(actions,'Основное',()=>choose(sense,false));
+    action(actions,'+ Значение',()=>choose(sense,true));
+    if(sense.example)action(actions,'Только пример',()=>{
+     if(!valid())return reset();
+     if(!$('fExample').value.trim() && !$('fExampleRu').value.trim()){
+      fill({fExample:sense.example,fExampleRu:sense.ru,fIpa:data.ipa});
+      if(!sense.ru)translate(sense.example);
+     }else{
+      const rowId=uid();
+      appendExampleEditorRow({id:rowId,text:sense.example,translation:sense.ru||''});
+      if(!sense.ru)translate(sense.example,rowId);
      }
-     if (updated) rememberCardDraft();
-     status.textContent = updated ? 'Дополнил черновик. Проверь перед сохранением.' : 'Поля уже заполнены. Очисти нужное поле, чтобы заменить.';
-    };
-    results.append(b);
-   }
-   const fields = {fTranslation:data.translation, fIpa:data.ipa};
-   if (data.translation || data.ipa) offer('Заполнить пустые поля',fields);
-   for (const sense of senses) {
-    const p = document.createElement('p');
-    p.textContent = [sense.part, sense.definition, sense.example].filter(Boolean).join(' · ');
-    results.append(p);
-    if (sense.example) offer('Заполнить с этим примером',{...fields,fExample:sense.example});
+     notify('Пример добавлен к основному значению.');
+    });
+    box.append(actions);results.append(box);
    }
   };
+  const local=window.offlineEntry?.(word);
+  if(local)return window.lookupDone(id,local);
   if(auto){
    const cached=readCache(word);
    if(cached) return window.lookupDone(id,cached);

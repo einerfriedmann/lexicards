@@ -188,9 +188,46 @@ const server = {close() {}};
    await page.locator('#saveStudyExample').click();await idle();await page.waitForFunction(()=>current?.id==='retry-second');
    assert.equal((await state()).reviews.length,1);assert.equal((await state()).cards[0].next,graded.cards[0].next);assert.equal((await state()).cards[0].examples.length,1);
   });
+  await check('run has separate offline meanings and linked examples after a cold start',async()=>{
+   await seed([]);
+   await page.evaluate(()=>{resetForm();show('add');});
+   await page.locator('#fWord').fill('run');
+   await page.locator('#wordLookup summary').click();
+   await page.locator('#findWord').click();
+   const opts=page.locator('#lookupResults .sense-option');
+   assert.equal(await opts.count(),3);
+   await opts.nth(0).getByText('Основное',{exact:true}).click();
+   await page.locator('#wordLookup summary').click();
+   await opts.nth(1).getByText('+ Значение',{exact:true}).click();
+   assert.equal(await page.locator('[data-meaning]').first().inputValue(),'управлять, вести дело');
+   await page.reload();await idle();await page.locator('#resumeDraftPanel button').click();
+   assert.equal(await page.locator('[data-meaning]').first().inputValue(),'управлять, вести дело');
+   await page.getByRole('button',{name:'Сохранить карточку',exact:true}).click();await idle();
+   await page.reload();await idle();
+   const saved=(await state()).cards[0];
+   assert.equal(saved.examples[1].meaning,'управлять, вести дело');
+   assert.match(saved.examples[1].translation,/кафе/);
+   await page.evaluate(()=>{startReview();reveal();});
+   assert.equal(await page.locator('#backTranslation').textContent(),'бегать');
+   await page.locator('#reviewExampleNext').click();
+   assert.equal(await page.locator('#backTranslation').textContent(),'управлять, вести дело');
+   assert.match(await page.locator('#backExample').textContent(),/café/);
+   assert.match(await page.locator('#backNote').textContent(),/кафе/);
+   await page.evaluate(()=>{show('library');editCard(db.cards[0].id);});
+   assert.equal(await page.locator('[data-meaning]').first().inputValue(),saved.examples[1].meaning);
+  });
+  await check('an extra meaning cannot become the primary when first example is empty',async()=>{
+   await seed([card('bank',[{id:'shore',meaning:'берег',text:'By the river bank.',translation:'У берега реки.'}])]);
+   await page.evaluate(()=>editCard(db.cards[0].id));
+   assert.equal(await page.locator('#fExample').inputValue(),'');
+   assert.equal(await page.locator('[data-meaning]').first().inputValue(),'берег');
+   assert.equal(await page.evaluate(()=>studyExamples(db.cards[0]).length),2);
+   await page.evaluate(()=>resetForm());
+  });
   await page.setViewportSize({width:390,height:844});await seed([card('curious',[{id:'one',text:'I am curious about the world.',translation:'Мне интересен мир.'},{id:'two',text:'My curious friend asked another question.',translation:'Мой любопытный друг задал ещё вопрос.'},{id:'three',text:'Stay curious, even when it is difficult.',translation:'Сохраняй любопытство, даже когда трудно.'}])]);
   await page.evaluate(()=>{startReview();reveal();});await page.screenshot({path:path.join(output,'examples-review-390.png'),fullPage:true,animations:'disabled'});
   await page.locator('#rateBtns button').first().click();await idle();await page.locator('#newExampleText').fill('I am curious to try this myself.');await page.screenshot({path:path.join(output,'examples-own-phrase-390.png'),fullPage:true,animations:'disabled'});
   assert.deepEqual(pageErrors,[]);assert.deepEqual(external,[]);fs.writeFileSync(path.join(output,'examples.json'),JSON.stringify({passed,pageErrors,external,alerts},null,2));console.log('All '+passed.length+' example checks passed.');
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
+

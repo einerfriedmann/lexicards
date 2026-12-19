@@ -67,7 +67,7 @@ object WordLookup {
                         senses.put(JSONObject().put("part", meaning.optString("partOfSpeech").take(40))
                             .put("definition", item.getString("definition").take(500))
                             .put("example", item.optString("example").take(500)))
-                        if (senses.length() >= 12) return result
+                        if (senses.length() >= 48) return result
                     }
                 }
             }

@@ -324,6 +324,14 @@ class MainActivity : ComponentActivity() {
             csvPayload = null
             return payload
         }
+        @JavascriptInterface fun openCambridge(value: String) = runOnUiThread {
+            val word = value.trim().lowercase(Locale.ENGLISH)
+            if (word.isBlank() || word.length > 100) return@runOnUiThread
+            val url = Uri.parse("https://dictionary.cambridge.org/dictionary/english-russian/")
+                .buildUpon().appendPath(word.replace(Regex("\\s+"), "-")).build()
+            try { startActivity(Intent(Intent.ACTION_VIEW, url)) }
+            catch (_: Exception) { notice("Не удалось открыть браузер.") }
+        }
         @JavascriptInterface fun openExternalUrl(url: String) = runOnUiThread { openYouGlish(url) }
         @JavascriptInterface fun openTtsSettings() = runOnUiThread {
             refreshTts = true
