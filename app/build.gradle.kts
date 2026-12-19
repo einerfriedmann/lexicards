@@ -15,13 +15,20 @@ android {
         applicationId = "com.lexicards.app.next"
         minSdk = 26
         targetSdk = 35
-        versionCode = 13
+        versionCode = 14
         manifestPlaceholders["appLabel"] = "LexiCards New"
-        versionName = "0.9.1"
+        versionName = "0.10.0"
     }
     buildTypes.getByName("debug") {
         applicationIdSuffix = ".sharepreview"
         manifestPlaceholders["appLabel"] = "LexiCards Share"
+    }
+    // Never use a disposable CI debug certificate for stable installs.
+    buildTypes.create("stable") {
+        applicationIdSuffix = ".stable"
+        manifestPlaceholders["appLabel"] = "LexiCards"
+        isDebuggable = false
+        signingConfig = null
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
