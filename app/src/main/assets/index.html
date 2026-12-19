@@ -39,6 +39,10 @@
  <div class="editor-intro"><h1>Слово, которое<br>хочется запомнить.</h1><p>Добавь перевод и контекст — так проще вспомнить.</p></div>
  <div id="formError" class="inline-error hidden" role="alert"></div>
  <div class="field"><label for="fWord">Слово или выражение <span class="required-dot">*</span></label><input id="fWord" placeholder="Например, make a difference" autocomplete="off" autocapitalize="none" maxlength="20000" aria-describedby="formError"></div>
+ <details class="optional-fields" id="wordLookup"><summary>Подобрать перевод и пример · EN → RU</summary>
+ <p class="small">Только по кнопке отправим содержимое поля «Слово» (до 100 знаков) в MyMemory и Free Dictionary API. Не вводи личные данные. Перевод может отличаться по смыслу.</p>
+ <button class="secondary full-width" id="findWord" type="button">Найти в словарях</button>
+ <p class="small" role="status" id="lookupStatus"></p><div id="lookupResults"></div></details>
  <div class="field"><label for="fTranslation">Перевод <span class="required-dot">*</span></label><input id="fTranslation" placeholder="Менять что-то к лучшему" maxlength="20000" aria-describedby="formError"></div>
  <div class="field"><label for="fDeck">В какую колоду</label><select id="fDeck"></select></div>
  <div class="field"><label for="fExample">Пример на английском <span class="optional">необязательно</span></label><textarea id="fExample" placeholder="One small action can make a difference." maxlength="20000"></textarea></div>
@@ -82,5 +86,6 @@
 <dialog id="deckActions" class="action-dialog" aria-labelledby="deckActionsTitle"><span class="dialog-icon" data-icon="folder"></span><h2 id="deckActionsTitle"></h2><p id="deckActionsInfo" class="small"></p><div id="deckActionsButtons" class="action-menu"></div><button class="text-button full-width" onclick="document.getElementById('deckActions').close()">Закрыть</button></dialog>
 <dialog id="cardActions" class="action-dialog" aria-labelledby="cardActionsTitle"><h2 id="cardActionsTitle"></h2><p id="cardActionsInfo" class="small"></p><div id="cardActionsButtons" class="action-menu"></div><button class="text-button full-width" onclick="document.getElementById('cardActions').close()">Закрыть</button></dialog>
 <div id="toast" class="toast hidden" role="status"></div>
-<script src="vendor/sql-wasm.js"></script><script src="review.js"></script><script src="ui.js"></script><script src="insights.js"></script><script src="examples.js"></script><script src="capture.js"></script><script src="app.js"></script>
+<script src="vendor/sql-wasm.js"></script><script src="review.js"></script><script src="ui.js"></script><script src="insights.js"></script><script src="examples.js"></script><script src="capture.js"></script><script src="app.js"></script><script src="lookup.js"></script>
 </body></html>
+

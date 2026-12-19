@@ -1,11 +1,12 @@
 {
   "name": "lexicards-android",
   "private": true,
-  "version": "0.8.2",
+  "version": "0.9.0",
   "scripts": {
-    "test": "node tests/review.cjs && node tests/regression.cjs && node tests/examples.cjs"
+    "test": "node tests/lookup.cjs && node tests/review.cjs && node tests/regression.cjs && node tests/examples.cjs"
   },
   "devDependencies": {
     "playwright": "1.57.0"
   }
 }
+

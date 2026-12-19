@@ -1,0 +1,61 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+
+function harness() {
+ const fields = {}, calls = [];
+ function $(id) {
+  return fields[id] ||= {
+   value:'',children:[],textContent:'',
+   replaceChildren(){this.children=[];},
+   append(node){this.children.push(node);},
+   addEventListener(type, cb){this[type]=cb;},
+   dispatchEvent(){}
+  };
+ }
+ const ctx = { $, editing:null, document:{createElement:()=>({})}, Event, setTimeout, clearTimeout,
+  rememberCardDraft(){calls.push('save');},
+  AndroidBridge:{lookupEnglish(word,id){calls.push([word,id]);return true;}}
+ };
+ ctx.window=ctx;
+ vm.runInNewContext(fs.readFileSync(__dirname+'/../app/src/main/assets/lookup.js','utf8'),ctx);
+ $('fWord').value = ' hold ';
+ return {$,calls,ctx};
+}
+
+test('lookup is explicit and offers an editable example without replacing a translation',()=>{
+ const {$,calls,ctx}=harness();
+ $('fTranslation').value='держать';
+ assert.deepEqual(calls,[]);
+ $('findWord').onclick();
+ assert.deepEqual(calls,[['hold',1]]);
+ ctx.lookupDone(1,{translation:'хранить',ipa:'/həʊld/',senses:[{definition:'<img>',example:'Hold on!'}]});
+ assert.equal($('fExample').value,'');
+ $('lookupResults').children.at(-1).onclick();
+ assert.equal($('fExample').value,'Hold on!');
+ assert.equal($('fTranslation').value,'держать');
+ assert.equal($('fIpa').value,'/həʊld/');
+ assert.equal(calls.at(-1),'save');
+});
+
+test('reject long text and ignore results for a different card',()=>{
+ const {$,calls,ctx}=harness();
+ $('fWord').value='x'.repeat(101);
+ $('findWord').onclick();
+ assert.equal(calls.length,0);
+ $('fWord').value='run';
+ $('findWord').onclick();
+ ctx.editing='another-card';
+ ctx.lookupDone(calls[0][1],{translation:'бежать'});
+ assert.equal($('lookupResults').children.length,0);
+});
+
+test('partial response works and empty response leaves manual editor available',()=>{
+ const {$,calls,ctx}=harness();
+ $('findWord').onclick();ctx.lookupDone(1,{});
+ assert.equal($('findWord').disabled,false);
+ $('findWord').onclick();ctx.lookupDone(calls.at(-1)[1],{translation:'держать'});
+ $('lookupResults').children[0].onclick();
+ assert.equal($('fTranslation').value,'держать');
+});

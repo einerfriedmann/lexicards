@@ -267,7 +267,23 @@ class MainActivity : ComponentActivity() {
         } catch (_: Exception) { notice("Не удалось открыть YouGlish. Установи браузер и проверь подключение к интернету.") }
     }
 
+    private val lookupBusy = AtomicBoolean(false)
+
     inner class NativeBridge {
+        @JavascriptInterface fun lookupEnglish(word: String, request: Int): Boolean {
+            if (!lookupBusy.compareAndSet(false, true)) return false
+            Thread {
+                val result = try { WordLookup.search(word) } finally { lookupBusy.set(false) }
+                runOnUiThread {
+                    if (!isDestroyed && !isFinishing) {
+                        val data = JSONObject.quote(result.toString())
+                        webView.evaluateJavascript("window.lookupDone?.($request, JSON.parse($data))", null)
+                    }
+                }
+            }.start()
+            return true
+        }
+
         // Peek + acknowledge: remove a request only after the editor durably saved it.
         @JavascriptInterface fun peekSharedText(): String = synchronized(SHARE_LOCK) {
             try { JSONArray(sharePreferences.getString("pending", "[]")).optJSONObject(0)?.toString() ?: "null" }
@@ -425,3 +441,4 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 }
+
