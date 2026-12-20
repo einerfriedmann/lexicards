@@ -97,7 +97,7 @@ test('offline autofill chooses a bilingual pair even with several meanings',()=>
  const {$,calls,ctx}=harness(true);
  $('autoFill').checked=true;
  ctx.onCardShare('word','hold');
- ctx.offlineDone(calls.at(-1)[2],{lemma:'hold',meanings:['держать','проводить'],
+ ctx.offlineDone(calls.at(-1)[2],{lemma:'hold',meanings:['держать','проводить'],links:[-1,1],
   pairs:[['Hold this.','Подержи это.','credit'],['We will hold a meeting.','Мы будем проводить собрание.','credit']]});
  assert.equal($('fExample').value,'We will hold a meeting.');
  assert.equal($('fExampleRu').value,'Мы будем проводить собрание.');
@@ -117,14 +117,31 @@ test('offline autofill leaves either half of a handwritten example alone',()=>{
  }
 });
 
-test('ambiguous translations still get an example, missing pairs stay empty',()=>{
+test('unlinked examples remain manual for ambiguous meanings',()=>{
  for(const pairs of [[],[['Hold this.','Держи.','credit']]]){
   const {$,calls,ctx}=harness(true);
   $('autoFill').checked=true;
   ctx.onCardShare('word','hold');
   ctx.offlineDone(calls.at(-1)[2],{lemma:'hold',meanings:['держать','вмещать'],pairs});
-  assert.equal($('fExample').value,pairs.length?'Hold this.':'');
-  assert.equal($('fExampleRu').value,pairs.length?'Держи.':'');
+  assert.equal($('fExample').value,'');
+  assert.equal($('fExampleRu').value,'');
   assert.equal($('fTranslation').value,'');
  }
+});
+test('switching a meaning swaps or removes only the suggested pair',()=>{
+ const {$,calls,ctx}=harness(true);
+ ctx.confirm=()=>true;
+ $('autoFill').checked=true;
+ ctx.onCardShare('word','hold');
+ ctx.offlineDone(calls.at(-1)[2],{lemma:'hold',meanings:['держать','проводить','вмещать'],links:[1,0,-1],
+  pairs:[['We hold a meeting.','Мы проводим собрание.','credit'],['Hold this.','Держи.','credit']]});
+ const boxes=$('lookupResults').children.filter(x=>x.className==='sense-option');
+ assert.equal($('fExampleRu').value,'Держи.');
+ for(const idx of [1,2,0]){
+  boxes[idx].children[0].onclick();$('applySense').onclick();
+  assert.equal($('fExampleRu').value,['Держи.','Мы проводим собрание.',''][idx]);
+ }
+ $('fExample').value='My own example.';
+ boxes[1].children[0].onclick();$('applySense').onclick();
+ assert.equal($('fExample').value,'My own example.');
 });

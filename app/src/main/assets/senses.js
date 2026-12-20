@@ -1,6 +1,7 @@
 'use strict';
 // Original bilingual examples. Keep each meaning and its context together.
 const localMeanings = {
+ "garden":["/ˈɡɑːdən/",["сад","We had breakfast in the garden.","Мы позавтракали в саду."],["огород","We grow tomatoes in our vegetable garden.","Мы выращиваем помидоры на огороде."],["заниматься садоводством","My dad loves to garden on weekends.","Папа любит заниматься садоводством по выходным."]],
  "run":["/rʌn/",["бегать","I run before work three times a week.","Я бегаю перед работой три раза в неделю."],["управлять, вести дело","My cousins run a small café together.","Мои двоюродные братья вместе управляют небольшим кафе."],["ходить по расписанию","Does this bus run on Sundays?","Этот автобус ходит по воскресеньям?"]],
  "get":["/ɡet/",["получать","Did you get my message?","Ты получил моё сообщение?"],["добираться","How do we get to the station?","Как нам добраться до вокзала?"],["понимать","I still don’t get the joke.","Я до сих пор не понимаю шутку."],["становиться","My hands get cold really quickly.","У меня очень быстро мёрзнут руки."]],
  "take":["/teɪk/",["взять с собой","Take an umbrella just in case.","Возьми зонт на всякий случай."],["занимать время","How long does it take to get there?","Сколько времени нужно, чтобы туда добраться?"],["ехать на транспорте","I usually take the train to work.","На работу я обычно езжу на электричке."]],

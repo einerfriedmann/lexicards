@@ -35,7 +35,7 @@ internal object Offline {
             val row=assets.open("lexicon/$index.json").bufferedReader().use {
                 JSONObject(it.readText()).optJSONArray(form)
             } ?: continue
-            return JSONObject().put("lemma",form).put("meanings",row.getJSONArray(0)).put("pairs",row.getJSONArray(1))
+            return JSONObject().put("lemma",form).put("meanings",row.getJSONArray(0)).put("pairs",row.getJSONArray(1)).put("links",row.optJSONArray(2))
         }
         return null
     }

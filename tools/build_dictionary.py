@@ -1,5 +1,6 @@
 """Build separate read-only EN-RU dictionary buckets. No user data is used."""
 import collections, json, pathlib, re, sys, subprocess, zipfile, zlib
+from sense_pairs import align, variants
 import xml.etree.ElementTree as ET
 out=pathlib.Path(sys.argv[1])/'lexicon'
 out.mkdir(parents=True,exist_ok=True)
@@ -30,6 +31,9 @@ for _,entry in ET.iterparse(tei):
         row=', '.join(dict.fromkeys(ru[:5]))
         if row not in d[key] and len(d[key])<8:d[key].append(row[:180])
     entry.clear()
+# Collapse permutations before ranking. Avoid mixing nominal and verbal senses.
+d={k:variants(v) for k,v in d.items()}
+d['garden']=['сад','огород','заниматься садоводством']
 print('OFFLINE words',len(d),d.get('run'),flush=True)
 assert len(d)>10000
 (out/'COPYING.txt').write_bytes(fetch(base+'COPYING','COPYING').read_bytes())
@@ -53,12 +57,15 @@ with zipfile.ZipFile(corpus) as z:
         for word in candidates:
             if word not in d:continue
             rows=pairs[word]
-            if len(rows)<3 and all(x[0]!=en for x in rows):rows.append(parts)
+            if len(rows)<48 and all(x[0]!=en for x in rows):rows.append(parts)
 print('OFFLINE contexts',len(pairs),flush=True)
 assert len(pairs)>2000
 buckets=[{} for _ in range(512)]
 for word,meanings in d.items():
-    buckets[zlib.crc32(word.encode())%512][word]=[meanings,pairs.get(word,[])]
+    buckets[zlib.crc32(word.encode())%512][word]=align(meanings,pairs.get(word,[]))
+garden=buckets[zlib.crc32(b'garden')%512]['garden']
+assert garden[0][0]=='сад' and garden[2][0]>=0, garden
+print('OFFLINE aligned',sum(bool(v[2]) for b in buckets for v in b.values()))
 for i,bucket in enumerate(buckets):
     (out/f'{i}.json').write_text(json.dumps(bucket,ensure_ascii=False,separators=(',',':')))
 (out/'count.txt').write_text(str(len(d)))
