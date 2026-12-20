@@ -33,7 +33,7 @@ function rememberCardDraft() {
   const state = captureEnvelope(), fields = formFields();
   state.draft = hasDraftText(fields) || editing ? {editing,fields} : null;
   writeCaptureEnvelope(state);
-  draftStatus(state.draft ? 'Черновик сохранён. Можно вернуться в другое приложение и отправить пример через «Поделиться».' : '');
+  draftStatus(state.draft ? 'Черновик сохранён' : '');
   return true;
  } catch (e) { draftStatus('Черновик не сохранён: ' + e.message,true); return false; }
 }
@@ -145,7 +145,7 @@ function applySharedText(field) {
   if(field==='example'){ $('fExample').value=fields.example;renderAdditionalExamples(fields.additionalExamples); }else $(CARD_FIELDS[field]).value=value;
   finishSharedRequest(); show('add');
   window.onCardShare?.(field, value, append ? fields.additionalExamples[fields.additionalExamples.length-1].id : null);
-  draftStatus('Текст добавлен в черновик. Дополни карточку и нажми «Сохранить карточку».');
+  draftStatus('Текст добавлен в черновик.');
   if(field==='example'&&fields.additionalExamples.length)$('additionalExamples').lastElementChild.querySelector('textarea').focus();else $(CARD_FIELDS[field]).focus();
  } catch (e) { $('sharedTextError').textContent = 'Текст не добавлен: ' + e.message + '. Повтори попытку.'; }
 }

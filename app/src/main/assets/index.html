@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; object-src 'none'; frame-src 'none'">
 <meta name="theme-color" content="#10191c">
 <title>LexiCards</title>
-<link rel="stylesheet" href="ui.css">
+<link rel="stylesheet" href="ui.css"><link rel="stylesheet" href="focus.css">
 </head>
 <body data-page="home">
 <header id="appHeader" class="app-header"><button id="backHome" class="header-back" onclick="show('home')"><span data-icon="arrow-left"></span>На главную</button><a class="brand" href="#" onclick="show('home');return false" aria-label="LexiCards — на главную"><span class="brand-mark" data-icon="cards"></span><span>Lexi<span class="brand-light">Cards</span></span></a><div class="header-actions"><span class="offline-dot" title="Карточки хранятся на устройстве">На устройстве</span><button class="icon-button add-global" onclick="openNewCard()" aria-label="Новая карточка" data-icon="plus"></button></div></header>
@@ -36,27 +36,35 @@
  <label class="sr-only" for="libraryDeckFilter">Колода и её подколоды</label><select id="libraryDeckFilter" class="compact-select" onchange="renderLibrary()"><option value="">Все колоды</option></select><div id="cardList" class="library-list"></div>
 </section>
 <section id="add" class="hidden focus-page">
- <div class="focus-heading"><button class="icon-button" onclick="leaveFocus()" aria-label="Сохранить черновик и вернуться" data-icon="arrow-left"></button><span id="formTitle">Новая карточка</span><span class="draft-tag"><i></i>Черновик</span></div>
- <div class="editor-intro"><h1>Слово, которое<br>хочется запомнить.</h1><p>Добавь перевод и контекст — так проще вспомнить.</p></div>
+ <div class="focus-heading"><button class="icon-button" onclick="leaveFocus()" aria-label="Сохранить черновик и вернуться" data-icon="arrow-left"></button><span id="formTitle">Новая карточка</span><button class="icon-button" aria-label="Настройки карточки" onclick="$('cardSettings').showModal()" data-icon="sliders"></button></div>
  <div id="formError" class="inline-error hidden" role="alert"></div>
- <div class="field"><label for="fWord">Слово или выражение <span class="required-dot">*</span></label><input id="fWord" placeholder="Например, make a difference" autocomplete="off" autocapitalize="none" maxlength="20000" aria-describedby="formError"></div>
- <label id="localMode" class="hidden"><input type="checkbox" id="offlineOnly" style="width:22px;height:22px;accent-color:var(--accent)" checked> Только на устройстве</label>
- <label style="display:flex;align-items:center;gap:10px"><input type="checkbox" id="autoFill" style="width:22px;height:22px;accent-color:var(--accent)"> Автозаполнение EN → RU</label>
- <p class="small" role="status" id="autoStatus">По желанию · перевод, IPA и пример после «Поделиться».</p>
- <details class="optional-fields" id="wordLookup"><summary>Значения и примеры · EN → RU</summary>
- <p class="small">Сначала ищем на телефоне. Офлайн-словарь FreeDict EN–RU, примеры Tatoeba через ManyThings. В сетевом режиме слова могут передаваться в FreeDictionaryAPI.com, dictionaryapi.dev и MyMemory, примеры — в MyMemory.</p>
- <button class="secondary full-width" id="findWord" type="button">Найти в словарях</button>
- <button type="button" class="text-button full-width" id="openCambridge">Проверить в Cambridge Dictionary</button>
- <p class="small" role="status" id="lookupStatus"></p><div id="lookupResults"></div></details>
- <div class="field"><label for="fTranslation">Основное значение <span class="required-dot">*</span></label><input id="fTranslation" placeholder="Менять что-то к лучшему" maxlength="20000" aria-describedby="formError"></div>
- <div class="field"><label for="fDeck">В какую колоду</label><select id="fDeck"></select></div>
- <div class="field"><label for="fExample">Пример на английском <span class="optional">необязательно</span></label><textarea id="fExample" placeholder="One small action can make a difference." maxlength="20000"></textarea></div>
- <details class="optional-fields" id="optionalCardFields"><summary><span data-icon="sliders"></span>Транскрипция и перевод примера<span data-icon="chevron-down"></span></summary><div class="field"><label for="fIpa">Транскрипция IPA</label><input id="fIpa" placeholder="/meɪk ə ˈdɪfrəns/" maxlength="20000"></div><div class="field"><label for="fExampleRu">Перевод примера</label><textarea id="fExampleRu" placeholder="Один маленький поступок может что-то изменить." maxlength="20000"></textarea></div></details>
- <div id="additionalExamples"></div><button type="button" id="addMeaning" class="secondary full-width" onclick="appendExampleEditorRow({focusMeaning:true})">+ Добавить значение</button><button id="addEditorExample" class="secondary full-width" onclick="appendExampleEditorRow()">+ Ещё пример</button><p class="small">Впиши отдельный перевод над примером. При повторении листай примеры вместе со значениями.</p>
- <p id="draftStatus" class="draft-status" role="status"></p><div class="share-tip"><span data-icon="share"></span><p>Из книги или браузера: <b>выдели текст → Поделиться → LexiCards.</b> Слово и пример попадут в этот черновик.</p></div>
- <button class="text-button muted discard-draft" onclick="discardEditorDraft()">Удалить черновик</button>
- <div class="editor-actions"><button class="primary-button full-width" onclick="saveCard()">Сохранить карточку <span data-icon="check"></span></button></div>
+ <div class="deck-line"><span data-icon="cards"></span><select id="fDeck" aria-label="Колода"></select><span data-icon="chevron-down"></span><span id="draftIcon" data-icon="shield" title="На устройстве"></span></div>
+ <div class="entry-line"><textarea rows="1" id="fWord" aria-label="Слово или выражение" placeholder="Слово" autocapitalize="none" autocomplete="off" maxlength="20000" aria-describedby="formError" enterkeyhint="search"></textarea><button type="button" class="icon-button" data-icon="search" aria-label="Найти в словарях" id="findWord"></button></div>
+ <div class="pron-line"><input id="fIpa" aria-label="Транскрипция IPA" placeholder="/IPA/" maxlength="20000"><button class="icon-button" aria-label="Произнести слово" data-icon="sound" onclick="readField('fWord')"></button></div>
+ <div class="entry-line translation-line"><textarea rows="1" id="fTranslation" aria-label="Основное значение" placeholder="Перевод" maxlength="20000" aria-describedby="formError"></textarea><button id="meaningPicker" class="icon-button" aria-label="Выбрать значение" data-icon="chevron-down"></button></div>
+ <div class="quote-block">
+  <div class="entry-line"><textarea id="fExample" rows="1" aria-label="Пример на английском" placeholder="Пример на английском" maxlength="20000"></textarea><button type="button" class="icon-button" aria-label="Озвучить пример" data-icon="sound" onclick="readField('fExample')"></button></div>
+  <div id="optionalCardFields"><textarea id="fExampleRu" rows="1" aria-label="Перевод примера" placeholder="Перевод примера" maxlength="20000"></textarea></div>
+ </div>
+ <div id="additionalExamples"></div>
+ <div class="add-options"><button id="addMeaning" onclick="appendExampleEditorRow({focusMeaning:true})"><span data-icon="plus"></span>Значение</button><button id="addEditorExample" onclick="appendExampleEditorRow()"><span data-icon="plus"></span>Пример</button></div>
+ <p id="autoStatus" role="status"></p><p id="draftStatus" class="draft-status" role="status"></p>
+ <div class="editor-actions"><button class="primary-button full-width" aria-label="Сохранить карточку" onclick="saveCard()"><span data-icon="check"></span>Сохранить</button></div>
 </section>
+<dialog id="cardSettings" class="focus-sheet" aria-labelledby="settingTitle">
+ <div class="dialog-top"><h2 id="settingTitle">Настройки карточки</h2><button class="icon-button" data-icon="close" aria-label="Закрыть настройки" onclick="$('cardSettings').close()"></button></div>
+ <label><span>Автозаполнение EN → RU</span><input type="checkbox" id="autoFill"></label>
+ <label id="localMode" class="hidden"><span>Только на устройстве</span><input type="checkbox" id="offlineOnly" checked></label>
+ <p class="small">Автозаполнение работает при сканировании и через «Поделиться». Лупа открывает словарь для введённого слова.</p>
+ <p class="small">Офлайн используются FreeDict и Tatoeba через ManyThings. В сетевом режиме слова могут передаваться в FreeDictionaryAPI.com, dictionaryapi.dev и MyMemory, примеры — в MyMemory.</p>
+ <button type="button" class="text-button full-width" id="openCambridge">Проверить в Cambridge Dictionary ↗</button>
+ <button class="text-button full-width danger" onclick="$('cardSettings').close();discardEditorDraft()">Удалить черновик</button>
+</dialog>
+<dialog id="wordLookup" class="focus-sheet" aria-labelledby="lookupTitle">
+ <div class="dialog-top"><h2 id="lookupTitle">Значения</h2><button class="icon-button" data-icon="close" aria-label="Закрыть словарь" onclick="$('wordLookup').close()"></button></div>
+ <div class="sheet-content"><p id="lookupStatus" role="status"></p><div id="lookupResults"></div></div>
+ <div id="choiceTools" hidden><div class="choice-links"><button id="appendMeaning">+ Значение</button><button id="onlyExample">Только пример</button></div><button id="applySense" class="primary-button full-width">Применить</button></div>
+</dialog>
 <section id="decks" class="hidden">
  <div class="page-heading compact"><div><p class="eyebrow">СЛОВА ПО ТЕМАМ</p><h1>Колоды</h1><p class="muted" id="deckSummary">Твоя коллекция слов</p></div><button class="icon-button accent-icon" onclick="newDeck()" aria-label="Новая колода" data-icon="plus"></button></div>
  <div class="deck-toolbar"><span class="small">Тренировка родителя включает подколоды</span><button class="icon-button" onclick="toggleAllDecks()" aria-label="Свернуть или раскрыть подколоды" data-icon="fold"></button></div><div id="deckList" class="decks-list"></div>
@@ -92,5 +100,5 @@
 <dialog id="cardActions" class="action-dialog" aria-labelledby="cardActionsTitle"><h2 id="cardActionsTitle"></h2><p id="cardActionsInfo" class="small"></p><div id="cardActionsButtons" class="action-menu"></div><button class="text-button full-width" onclick="document.getElementById('cardActions').close()">Закрыть</button></dialog>
 <div id="toast" class="toast hidden" role="status"></div>
 <script src="vendor/sql-wasm.js"></script><script src="review.js"></script><script src="ui.js"></script><script src="insights.js"></script><script src="examples.js"></script><script src="capture.js"></script><script src="app.js"></script><script src="senses.js"></script><script src="lookup.js"></script>
-</body></html>
+<script src="focus.js"></script></body></html>
 

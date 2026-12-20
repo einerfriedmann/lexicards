@@ -47,7 +47,7 @@ const server = {close() {}};
   await check('create card through UI',async () => {
    await page.evaluate(() => { resetForm(); show('add'); });
    await page.locator('#fWord').fill('abandon'); await page.locator('#fTranslation').fill('бросать');
-   await page.locator('#fExample').fill('Do not abandon your plans.'); await page.locator('#optionalCardFields summary').click(); await page.locator('#fExampleRu').fill('Не отказывайся от своих планов.');
+   await page.locator('#fExample').fill('Do not abandon your plans.');  await page.locator('#fExampleRu').fill('Не отказывайся от своих планов.');
    await page.getByRole('button',{name:'Сохранить карточку',exact:true}).click(); await idle();
    assert.equal((await state()).cards[0].word,'abandon');
   });
@@ -265,7 +265,7 @@ const server = {close() {}};
    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('test-share-inbox')).length),0);
   });
   await check('warm share fills example in same draft preserving word translation and deck',async()=>{
-   await page.locator('#fTranslation').fill('захватывать');await page.locator('#optionalCardFields summary').click();await page.locator('#fIpa').fill('/ˈkæptʃə/');
+   await page.locator('#fTranslation').fill('захватывать');await page.locator('#fIpa').fill('/ˈkæptʃə/');
    await page.locator('#fDeck').selectOption('My words');
    await sendShared('warm-example','This sentence gives the word its context.');
    await page.locator('#shareToExample').click();
@@ -513,9 +513,9 @@ const server = {close() {}};
    await page.getByRole('button',{name:'Сохранить черновик и вернуться',exact:true}).click();
    assert.equal(await page.evaluate(()=>activePage),'library');await page.evaluate(()=>openNewCard());
    assert.equal(await page.locator('#fWord').inputValue(),'draft navigation');
-   confirmation=false;await page.getByRole('button',{name:'Удалить черновик',exact:true}).click();confirmation=true;
+   confirmation=false;await page.getByRole('button',{name:'Настройки карточки'}).click();await page.getByRole('button',{name:'Удалить черновик',exact:true}).click();confirmation=true;
    assert.equal(await page.locator('#fWord').inputValue(),'draft navigation');
-   await page.getByRole('button',{name:'Удалить черновик',exact:true}).click();assert.equal(await page.evaluate(()=>captureEnvelope().draft),null);
+   await page.getByRole('button',{name:'Настройки карточки'}).click();await page.getByRole('button',{name:'Удалить черновик',exact:true}).click();assert.equal(await page.evaluate(()=>captureEnvelope().draft),null);
   });
   await check('card action menu edits and deletes the chosen card safely',async()=>{
    await page.evaluate(()=>{show('library');setLibraryStatus('all');});

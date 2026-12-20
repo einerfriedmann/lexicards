@@ -1,6 +1,9 @@
 'use strict';
 (() => {
  const button = $('findWord'), status = $('lookupStatus'), results = $('lookupResults');
+ const sheet=$('wordLookup'),tools=$('choiceTools');
+ const openSheet=()=>{if(!sheet.open)sheet.showModal();};
+ function done(){if(sheet.open)sheet.close();window.refreshFocus?.();}
  let sequence = 0, timer;
  function reset(message = '') {
   sequence++;
@@ -8,9 +11,9 @@
   button.disabled = false;
   status.textContent = message;
   if (message) $('autoStatus').textContent=message;
-  results.replaceChildren();
+  tools.hidden=true;results.replaceChildren();
  }
- $('fWord').addEventListener('input', () => reset());
+ $('fWord').addEventListener('input', () => {reset();info.textContent='';});
  const toggle=$('autoFill'), info=$('autoStatus'), key='lexicards-auto-v2';
  $('openCambridge').onclick=()=>{
   const word=$('fWord').value.trim();
@@ -36,7 +39,7 @@
  let counter=0;
  try { toggle.checked=localStorage.getItem(key)==='yes'; } catch (_) {}
  const enabled = () => toggle.checked && typeof editing!=='undefined';
- function notify(message){info.textContent=message;}
+ function notify(message){info.textContent=message;if(sheet.open)status.textContent=message;window.refreshFocus?.();}
  function translate(phrase,rowId=null,gloss=false){
   if (localOnly() || !enabled() || !window.AndroidBridge?.translateExample || !phrase.trim()) return;
   if (new TextEncoder().encode(phrase).length>500) return notify('Длинный пример оставлен без перевода.');
@@ -88,8 +91,9 @@
   if(field==='example') translate(value,rowId);
   else search(true);
  };
- window.resetWordLookup=()=>{reset();pending.clear();notify(enabled()?'Автозаполнение включено.':'По желанию · перевод, IPA и пример после «Поделиться».');};
- button.onclick=()=>search(enabled());
+ window.resetWordLookup=()=>{reset();pending.clear();notify('');};
+ button.onclick=()=>{openSheet();search(false);};
+ $('meaningPicker').onclick=()=>{openSheet();if(!results.children.length && !button.disabled)search(false);};
  function search(auto,online=false) {
   reset();
   const word = $('fWord').value.trim(), id = sequence, card = editing;
@@ -187,7 +191,10 @@
      if(ru||pair)$('optionalCardFields').open=true;
      notify('Основное значение выбрано. Проверь перевод.');
     }
-    if(!data.pairs?.length)$('wordLookup').open=false;
+    if(additional && pairs.length){
+     status.textContent='Выбери пример для «'+meaning+'».';
+     results.querySelector?.('.pair-option')?.scrollIntoView({block:'nearest'});
+    }else done();
    }
    if(enabled() && !data.local && senses.length)cache(word,{...data,senses});
    // FreeDict meanings and Tatoeba pairs have no common sense ID.
@@ -219,7 +226,7 @@
     fill(fields);
     if(data.ipa || fields.fExampleRu)$('optionalCardFields').open=true;
     if(fields.fExample && !fields.fExampleRu)translate(fields.fExample);
-    if(multiple || pairs.length)$('wordLookup').open=true;
+    if(multiple && !$('fTranslation').value && !$('cardSettings').open)openSheet();
     notify(!free?'Твой пример сохранён.':fields.fExample?
       'Пример добавлен. Проверь, подходит ли он по смыслу.':'Примера нет в результатах. Можно добавить свой.');
    }
@@ -227,37 +234,47 @@
     const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=label;b.onclick=callback;
     parent.append(b);
    }
-   if(data.local && !localOnly() && window.AndroidBridge?.lookupEnglish)
-    action(results,'Ещё значения из интернета',()=>search(false,true));
-   if(wiki)action(results,'Wiktionary · CC BY-SA 4.0 ↗',()=>window.AndroidBridge?.openWiktionary?.(word));
-   if(data.translation || data.ipa)action(results,data.translation?'Вставить перевод и IPA':'Вставить IPA',()=>{
-    const changed=fill({fTranslation:data.translation,fIpa:data.ipa});
-    if(valid())notify(changed?'Заполнил пустые поля.':'Поля уже заполнены.');
-   });
    let pairTarget=null;
+   const options=[];
+   let selected;
+   function select(sense){
+    selected=sense;
+    for(const [item,button] of options)button.setAttribute('aria-pressed',String(item===sense));
+    $('onlyExample').hidden=!sense.example;
+   }
    for(const sense of senses){
     const box=document.createElement('section');box.className='sense-option';
-    const title=document.createElement('b');title.textContent=[sense.part,sense.meaning!==sense.definition?sense.meaning:'',sense.definition].filter(Boolean).join(' · ');box.append(title);
+    const pick=document.createElement('button');pick.type='button';pick.className='pick-sense';
+    const copy=document.createElement('span');
+    const title=document.createElement('b');title.textContent=sense.meaning||sense.definition;copy.append(title);
+    if(sense.meaning && sense.meaning!==sense.definition){
+     const gloss=document.createElement('em');gloss.textContent=sense.definition;copy.append(gloss);
+    }
+    const example=document.createElement('em');
+    example.textContent=sense.example||matchPair(sense.meaning||'')?.[0]||'';
+    if(example.textContent)copy.append(example);
+    pick.append(copy);pick.onclick=()=>select(sense);
+    options.push([sense,pick]);box.append(pick);
     if(!data.local){
      const src=document.createElement('small');
-     src.textContent=sense.source==='wiki'?'Wiktionary · FreeDictionaryAPI.com':'dictionaryapi.dev';
+     src.textContent=[sense.part,sense.source==='wiki'?'Wiktionary · FreeDictionaryAPI.com':'dictionaryapi.dev'].filter(Boolean).join(' · ');
      box.append(src);
     }
-    for(const line of [sense.example,sense.ru]){
-     if(!line)continue;
-     const p=document.createElement('p');p.textContent=line;box.append(p);
-     if(line===sense.example && sense.choices.length>1){
-      let index=0;
-      action(box,'Другой пример ('+sense.choices.length+')',()=>{
-       index=(index+1)%sense.choices.length;
-       p.textContent=sense.example=sense.choices[index];
-      });
-     }
+    if(sense.choices.length>1){
+     let index=0;
+     action(box,'Другой пример ('+sense.choices.length+')',()=>{
+      index=(index+1)%sense.choices.length;
+      example.textContent=sense.example=sense.choices[index];select(sense);
+     });
     }
-    const actions=document.createElement('div');actions.className='actions';
-    action(actions,'Основное',()=>choose(sense,false));
-    action(actions,'+ Значение',()=>choose(sense,true));
-    if(sense.example)action(actions,'Только пример',()=>{
+    results.append(box);
+   }
+   tools.hidden=!senses.length;
+   if(senses.length)select(senses.find(x=>(x.meaning||x.definition)===$('fTranslation').value)||senses[0]);
+   $('applySense').onclick=()=>choose(selected,false);
+   $('appendMeaning').onclick=()=>choose(selected,true);
+   $('onlyExample').onclick=()=>{
+     const sense=selected;
      if(!valid())return reset();
      if(!$('fExample').value.trim() && !$('fExampleRu').value.trim()){
       fill({fExample:sense.example,fExampleRu:sense.ru,fIpa:data.ipa});
@@ -267,14 +284,12 @@
       appendExampleEditorRow({id:rowId,text:sense.example,translation:sense.ru||''});
       if(!sense.ru)translate(sense.example,rowId);
      }
-     notify('Пример добавлен к основному значению.');
-    });
-    box.append(actions);results.append(box);
-   }
+     notify('Пример добавлен к основному значению.');done();
+   };
    if(data.pairs?.length){
     const header=document.createElement('b');header.textContent='Примеры из Tatoeba · выбери по смыслу';results.append(header);
     for(const [text,translation,credit] of data.pairs){
-     const item=document.createElement('section');item.className='sense-option';
+     const item=document.createElement('section');item.className='sense-option pair-option';
      for(const [tag,line] of [['b',text],['p',translation],['small',credit]]){
       const el=document.createElement(tag);el.textContent=line;item.append(el);
      }
@@ -287,7 +302,7 @@
         if(!en.value.trim() && !ru.value.trim()){
          en.value=text;ru.value=translation;rememberCardDraft();
          notify('Пример добавлен к значению «'+row.querySelector('[data-meaning]').value+'».');
-         pairTarget=null;
+         pairTarget=null;done();
          return;
         }
        }
@@ -302,11 +317,19 @@
       }else if($('fExample').value!==text && !additionalEditorExamples().some(e=>e.text===text)){
        appendExampleEditorRow({id:uid(),text,translation});rememberCardDraft();
       }
-      notify('Пример с переводом добавлен.');
+      notify('Пример с переводом добавлен.');done();
      });
      results.append(item);
     }
    }
+   if(data.local && !localOnly() && window.AndroidBridge?.lookupEnglish)
+    action(results,'Ещё значения из интернета',()=>search(false,true));
+   if(wiki)action(results,'Wiktionary · CC BY-SA 4.0 ↗',()=>window.AndroidBridge?.openWiktionary?.(word));
+   if(!data.local && (data.translation || data.ipa))action(results,data.translation?'Вставить перевод и IPA':'Вставить IPA',()=>{
+    const changed=fill({fTranslation:data.translation,fIpa:data.ipa});
+    if(changed)done();if(valid())notify(changed?'Заполнил пустые поля.':'Поля уже заполнены.');
+   });
+   window.refreshFocus?.();
   };
   const local=window.offlineEntry?.(word);
   if(local && !online)return window.lookupDone(id,local);

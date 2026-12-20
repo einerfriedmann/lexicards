@@ -7,14 +7,14 @@ function harness(pack=false) {
  const fields = {}, calls = [];
  function $(id) {
   return fields[id] ||= {
-   classList:{remove(){}},value:'',children:[],textContent:'',
+   showModal(){this.open=true;},close(){this.open=false;},classList:{remove(){}},value:'',children:[],textContent:'',
    replaceChildren(){this.children=[];},
    append(node){this.children.push(node);},
    addEventListener(type, cb){this[type]=cb;},
    dispatchEvent(){}
   };
  }
- const ctx = { $, editorFirstExampleId:"primary", editing:null, document:{createElement:()=>({children:[],append(x){this.children.push(x);}})}, Event, setTimeout, clearTimeout,
+ const ctx = { $, editorFirstExampleId:"primary", editing:null, document:{createElement:()=>({setAttribute(){},children:[],append(x){this.children.push(x);}})}, Event, setTimeout, clearTimeout,
   rememberCardDraft(){calls.push('save');},
   AndroidBridge:{lookupEnglish(word,id){calls.push([word,id]);return true;}}
  };
@@ -33,7 +33,7 @@ test('lookup is explicit and offers an editable example without replacing a tran
  assert.deepEqual(calls,[['hold',1]]);
  ctx.lookupDone(1,{translation:'хранить',ipa:'/həʊld/',senses:[{definition:'<img>',example:'Hold on!'}]});
  assert.equal($('fExample').value,'');
- $('lookupResults').children.at(-1).children.at(-1).children.at(-1).onclick();
+ $('onlyExample').onclick();
  assert.equal($('fExample').value,'Hold on!');
  assert.equal($('fTranslation').value,'держать');
  assert.equal($('fIpa').value,'/həʊld/');
@@ -72,9 +72,9 @@ test('rank real sentences, discard duplicates, switch examples within the chosen
  const boxes=$('lookupResults').children.filter(x=>x.className==='sense-option');
  assert.equal(boxes.length,2);
  const box=boxes[0];
- assert.ok(box.children.some(x=>x.textContent==='Can you hold my bag for a minute?'));
- box.children.find(x=>x.textContent.startsWith('Другой пример')).onclick();
- box.children.at(-1).children[0].onclick();
+ assert.ok(box.children[0].children[0].children.some(x=>x.textContent==='Can you hold my bag for a minute?'));
+ box.children.find(x=>x.textContent?.startsWith('Другой пример')).onclick();
+ $('applySense').onclick();
  assert.equal($('fExample').value,'Please hold my coat.');
  assert.equal($('fTranslation').value,'держать');
 });
@@ -86,9 +86,9 @@ test('offline miss stays local, paired example survives selecting a translation'
  assert.equal(calls.length,1);
  $('findWord').onclick();
  ctx.offlineDone(calls.at(-1)[2],{lemma:'hold',meanings:['держать'],pairs:[['Hold this bag for me.','Подержи мою сумку.','credit']]});
- const boxes=$('lookupResults').children.filter(x=>x.className==='sense-option');
+ const boxes=$('lookupResults').children.filter(x=>x.className?.includes('sense-option'));
  boxes[1].children.at(-1).onclick();
- boxes[0].children.at(-1).children[0].onclick();
+ $('applySense').onclick();
  assert.equal($('fExampleRu').value,'Подержи мою сумку.');
  assert.equal($('fTranslation').value,'держать');
 });

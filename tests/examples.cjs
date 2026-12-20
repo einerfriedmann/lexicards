@@ -188,17 +188,36 @@ const server = {close() {}};
    await page.locator('#saveStudyExample').click();await idle();await page.waitForFunction(()=>current?.id==='retry-second');
    assert.equal((await state()).reviews.length,1);assert.equal((await state()).cards[0].next,graded.cards[0].next);assert.equal((await state()).cards[0].examples.length,1);
   });
+  await check('Focus editor and bottom sheet fit narrow phones',async()=>{
+   await seed([]);
+   await page.evaluate(()=>{resetForm();show('add');});
+   await page.locator('#fWord').fill('charge');
+   await page.locator('#findWord').click();
+   await page.waitForTimeout(300);
+   await page.screenshot({path:path.join(output,'focus-sheet.png')});
+   await page.locator('#applySense').click();
+   assert.equal(await page.locator('#fTranslation').inputValue(),'заряжать');
+   await page.waitForTimeout(300);
+   await page.screenshot({path:path.join(output,'focus-editor.png')});
+   for(const width of [320,390]){
+    await page.setViewportSize({width,height:800});
+    await page.locator('#fWord').fill('take something for granted');
+    await page.waitForTimeout(80);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth && $('fWord').scrollHeight<=$('fWord').clientHeight+1));
+   }
+   await page.evaluate(()=>resetForm());
+  });
   await check('run has separate offline meanings and linked examples after a cold start',async()=>{
    await seed([]);
    await page.evaluate(()=>{resetForm();show('add');});
    await page.locator('#fWord').fill('run');
-   await page.locator('#wordLookup summary').click();
    await page.locator('#findWord').click();
    const opts=page.locator('#lookupResults .sense-option');
    assert.equal(await opts.count(),3);
-   await opts.nth(0).getByText('Основное',{exact:true}).click();
-   await page.locator('#wordLookup summary').click();
-   await opts.nth(1).getByText('+ Значение',{exact:true}).click();
+   await opts.nth(0).locator('button').first().click();
+   await page.locator('#applySense').click();
+   await page.locator('#meaningPicker').click();
+   await opts.nth(1).locator('button').first().click();await page.locator('#appendMeaning').click();
    assert.equal(await page.locator('[data-meaning]').first().inputValue(),'управлять, вести дело');
    await page.reload();await idle();await page.locator('#resumeDraftPanel button').click();
    assert.equal(await page.locator('[data-meaning]').first().inputValue(),'управлять, вести дело');
