@@ -37,7 +37,8 @@ function appendExampleEditorRow(item={id:uid(),text:'',translation:''},focus=tru
  sense.value=item.meaning||'';sense.placeholder='Оставь пустым для основного значения';
  const senseLabel=document.createElement('label');senseLabel.htmlFor=sense.id;senseLabel.textContent='Значение в этом примере';
  sense.addEventListener('input',renumberExampleEditor);
- row.append(heading,senseLabel,sense,label,phrase,noteLabel,note);$('additionalExamples').appendChild(row);renumberExampleEditor();
+ const badge=document.createElement('div');badge.className='pos-tag';badge.hidden=true;
+ row.append(heading,senseLabel,sense,label,badge,phrase,noteLabel,note);$('additionalExamples').appendChild(row);renumberExampleEditor();
  if(focus){rememberCardDraft();(item.focusMeaning?sense:phrase).focus();}
  return row;
 }
@@ -68,6 +69,7 @@ function renderExamples(scope,card,index) {
  view.index=Math.max(0,Math.min(view.index,items.length-1));
  const item=items[view.index],review=scope==='review';
  $(review?'backTranslation':'deckTranslation').textContent=item?.meaning||card.translation;
+ window.showPart?.($(scope+'Part'),card.word,item?.text);
  $(review?'backExample':'deckExample').textContent=item?.text||'Пример пока не добавлен.';
  $(review?'backNote':'deckExampleRu').textContent=item?.translation||'';
  $(review?'reviewSpeakExample':'speakExampleBtn').classList.toggle('hidden',!item?.text.trim());

@@ -209,13 +209,32 @@ const server = {close() {}};
    }
    await page.evaluate(()=>resetForm());
   });
+  await check('Part of speech follows the selected book sentence through save and review',async()=>{
+   await seed([]);
+   await page.evaluate(()=>{resetForm();show('add');});
+   await page.locator('#fWord').fill('book');
+   await page.locator('#findWord').click();
+   const picks=page.locator('#lookupResults .pick-sense');
+   await picks.nth(0).click();
+   assert.deepEqual(await page.locator('#lookupResults .pos-tag:visible').allTextContents(),['существительное']);
+   await picks.nth(1).click();
+   assert.deepEqual(await page.locator('#lookupResults .pos-tag:visible').allTextContents(),['существительное','глагол']);
+   await page.locator('#applySense').click();
+   await page.waitForFunction(()=>$('primaryPart').textContent==='существительное' && $('additionalExamples').querySelector('.pos-tag')?.textContent==='глагол');
+   await page.getByRole('button',{name:'Сохранить карточку',exact:true}).click();await idle();
+   await page.reload();await idle();
+   await page.evaluate(()=>{startReview();reveal();});
+   assert.equal(await page.locator('#reviewPart').textContent(),'существительное');
+   await page.locator('#reviewExampleNext').click();
+   assert.equal(await page.locator('#reviewPart').textContent(),'глагол');
+  });
   await check('run has separate offline meanings and linked examples after a cold start',async()=>{
    await seed([]);
    await page.evaluate(()=>{resetForm();show('add');});
    await page.locator('#fWord').fill('run');
    await page.locator('#findWord').click();
    const opts=page.locator('#lookupResults .sense-option');
-   assert.equal(await opts.count(),3);
+   assert.equal(await opts.count(),4);
    assert.equal(await page.locator('.sense-ru:visible').count(),0);
    await opts.nth(0).locator('.pick-sense').click();
    await opts.nth(1).locator('.pick-sense').click();

@@ -83,3 +83,5 @@ body:has(.focus-sheet[open]){overflow:hidden}
 #lookupResults summary{padding:10px 0;color:var(--accent);font-size:14px}
 #lookupResults .manual-pair{white-space:pre-line;text-align:left;width:100%;margin-bottom:8px;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
 #applySense:disabled{opacity:.55}
+.pos-tag:not([hidden]){display:block;width:fit-content;max-width:100%;margin:6px 0;padding:3px 9px;border-radius:8px;background:rgba(147,232,206,.12);color:var(--accent);font-size:13px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+.pos-tag[hidden]{display:none!important}

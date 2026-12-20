@@ -16,9 +16,9 @@ android {
         applicationId = "com.lexicards.app.next"
         minSdk = 26
         targetSdk = 35
-        versionCode = 22
+        versionCode = 23
         manifestPlaceholders["appLabel"] = "LexiCards New"
-        versionName = "0.15.0"
+        versionName = "0.15.1"
     }
     buildTypes.getByName("debug") {
         applicationIdSuffix = ".sharepreview"
@@ -70,6 +70,7 @@ val buildDictionary by tasks.registering(Exec::class) {
     val script = rootProject.file("tools/build_dictionary.py")
     inputs.file(script)
     inputs.file(rootProject.file("tools/sense_pairs.py"))
+    inputs.file(rootProject.file("tools/parts.py"))
     outputs.dir(dictionaryDir)
     commandLine("python3", script.absolutePath, dictionaryDir.get().asFile.absolutePath)
 }

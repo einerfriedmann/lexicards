@@ -19,6 +19,10 @@ function readField(id){
    field.style.height=field.scrollHeight+2+'px';
   }
   const value=example.value,term=word.value.trim(),at=value.toLowerCase().indexOf(term.toLowerCase());
+  window.showPart($('primaryPart'),term,value);
+  for(const row of $('additionalExamples').children){
+   window.showPart(row.querySelector('.pos-tag'),term,row.querySelector('[data-example-text]').value);
+  }
   const highlight=term && at>=0 && document.activeElement!==example;
   mirror.hidden=!highlight;
   example.classList.toggle('highlighted',!!highlight);
@@ -32,6 +36,7 @@ function readField(id){
  for(const type of ['input','focusin','focusout','change'])$('add').addEventListener(type,refresh);
  new MutationObserver(refresh).observe($('add'),{attributes:true,attributeFilter:['class']});
  for(const id of ['draftStatus','autoStatus','fDeck'])new MutationObserver(refresh).observe($(id),{childList:true,subtree:true,characterData:true});
+ new MutationObserver(refresh).observe($('additionalExamples'),{childList:true});
  window.addEventListener('resize',refresh);
  word.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('findWord').click();}});
  for(const sheet of document.querySelectorAll('.focus-sheet')){

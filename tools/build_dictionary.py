@@ -69,3 +69,6 @@ print('OFFLINE aligned',sum(bool(v[2]) for b in buckets for v in b.values()))
 for i,bucket in enumerate(buckets):
     (out/f'{i}.json').write_text(json.dumps(bucket,ensure_ascii=False,separators=(',',':')))
 (out/'count.txt').write_text(str(len(d)))
+
+from parts import build_parts
+build_parts(buckets, fetch, out)

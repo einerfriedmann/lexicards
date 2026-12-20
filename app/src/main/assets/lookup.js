@@ -214,6 +214,7 @@
     for(const o of options){
      const active=selected.has(o.sense), item=entry(o.sense);
      o.pick.setAttribute('aria-pressed',String(active));
+     window.showPart?.(o.badge,word,active?item.text:"",o.sense.part);
      o.example.hidden=!active;
      o.example.textContent=item.text||'Нет связанного примера. Можно добавить свой.';
      o.translation.hidden=!active||!item.translation;
@@ -243,16 +244,17 @@
     }
     const example=document.createElement('em'),translation=document.createElement('em'),credit=document.createElement('small');
     translation.className='sense-ru';
-    copy.append(example);copy.append(translation);copy.append(credit);
+    const badge=document.createElement('span');badge.className='pos-tag';badge.hidden=true;
+    copy.append(badge);copy.append(example);copy.append(translation);copy.append(credit);
     pick.append(copy);box.append(pick);
-    const option={sense,pick,example,translation,credit};options.push(option);
+    const option={sense,pick,example,translation,credit,badge};options.push(option);
     pick.onclick=()=>{
      if(selected.has(sense))selected.delete(sense);else selected.add(sense);
      refresh();
     };
     if(!data.local){
      const src=document.createElement('small');
-     src.textContent=[sense.part,sense.source==='wiki'?'Wiktionary · FreeDictionaryAPI.com':'dictionaryapi.dev'].filter(Boolean).join(' · ');
+     src.textContent=[sense.source==='wiki'?'Wiktionary · FreeDictionaryAPI.com':'dictionaryapi.dev'].filter(Boolean).join(' · ');
      box.append(src);
     }
     if(sense.choices.length>1){
