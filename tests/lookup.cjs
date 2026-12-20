@@ -72,6 +72,7 @@ test('rank real sentences, discard duplicates, switch examples within the chosen
  const boxes=$('lookupResults').children.filter(x=>x.className==='sense-option');
  assert.equal(boxes.length,2);
  const box=boxes[0];
+ box.children[0].onclick();
  assert.ok(box.children[0].children[0].children.some(x=>x.textContent==='Can you hold my bag for a minute?'));
  box.children.find(x=>x.textContent?.startsWith('Другой пример')).onclick();
  $('applySense').onclick();
@@ -87,7 +88,7 @@ test('offline miss stays local, paired example survives selecting a translation'
  $('findWord').onclick();
  ctx.offlineDone(calls.at(-1)[2],{lemma:'hold',meanings:['держать'],pairs:[['Hold this bag for me.','Подержи мою сумку.','credit']]});
  const boxes=$('lookupResults').children.filter(x=>x.className?.includes('sense-option'));
- boxes[1].children.at(-1).onclick();
+ boxes[0].children.at(-1).children[1].onclick();
  $('applySense').onclick();
  assert.equal($('fExampleRu').value,'Подержи мою сумку.');
  assert.equal($('fTranslation').value,'держать');
@@ -137,11 +138,14 @@ test('switching a meaning swaps or removes only the suggested pair',()=>{
   pairs:[['We hold a meeting.','Мы проводим собрание.','credit'],['Hold this.','Держи.','credit']]});
  const boxes=$('lookupResults').children.filter(x=>x.className==='sense-option');
  assert.equal($('fExampleRu').value,'Держи.');
+ let last;
  for(const idx of [1,2,0]){
+  if(last!==undefined)boxes[last].children[0].onclick();
+  last=idx;
   boxes[idx].children[0].onclick();$('applySense').onclick();
   assert.equal($('fExampleRu').value,['Держи.','Мы проводим собрание.',''][idx]);
  }
  $('fExample').value='My own example.';
- boxes[1].children[0].onclick();$('applySense').onclick();
+ boxes[0].children[0].onclick();boxes[1].children[0].onclick();$('applySense').onclick();
  assert.equal($('fExample').value,'My own example.');
 });

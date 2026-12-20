@@ -75,3 +75,11 @@ body:has(.focus-sheet[open]){overflow:hidden}
 #add #exampleMirror{line-height:1.35}
 #add #fExample{line-height:1.35}
 @media(min-height:780px){#add .deck-line{margin-bottom:38px}.translation-line{margin-top:32px}}
+#lookupResults .pick-sense:before{border-radius:6px}
+#lookupResults .pick-sense[aria-pressed=true] b{color:var(--accent)}
+#lookupResults .sense-ru{color:var(--muted)}
+#lookupResults .pick-sense small{display:block;color:var(--muted);font-size:11px;margin-top:8px;line-height:1.35}
+#lookupResults .sense-option details{margin-left:39px}
+#lookupResults summary{padding:10px 0;color:var(--accent);font-size:14px}
+#lookupResults .manual-pair{white-space:pre-line;text-align:left;width:100%;margin-bottom:8px;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+#applySense:disabled{opacity:.55}
