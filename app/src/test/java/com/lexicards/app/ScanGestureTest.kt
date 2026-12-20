@@ -26,7 +26,7 @@ class ScanGestureTest {
         val activity=controller.get()
         val image=Bitmap.createBitmap(400,400,Bitmap.Config.ARGB_8888)
         activity.showTokens(image,listOf(ScanToken("charge",Rect(175,175,225,225),0)),listOf("charge"),"charge"){_,_->}
-        val content=activity.findViewById<ViewGroup>(android.R.id.content)
+        val content=requireNotNull(activity.findViewById<ViewGroup>(android.R.id.content))
         content.measure(View.MeasureSpec.makeMeasureSpec(390,View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(844,View.MeasureSpec.EXACTLY))
         content.layout(0,0,390,844)

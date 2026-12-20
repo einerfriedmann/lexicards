@@ -69,7 +69,7 @@ internal fun ImportActivity.showScan(bitmap:Bitmap,result:Text,send:(String,Stri
 @SuppressLint("ClickableViewAccessibility")
 internal fun ImportActivity.showTokens(bitmap:Bitmap,words:List<ScanToken>,lines:List<String>,fullText:String,send:(String,String)->Unit){
     val root=page()
-    val prefs=getSharedPreferences("scan-ui",MODE_PRIVATE)
+    val prefs=getSharedPreferences("scan-ui",android.content.Context.MODE_PRIVATE)
     val viewport=ScanViewport(bitmap.width,bitmap.height)
     val resetZoom=pill("1×"){}.apply {
         contentDescription="Сбросить масштаб"
@@ -93,13 +93,13 @@ internal fun ImportActivity.showTokens(bitmap:Bitmap,words:List<ScanToken>,lines
         background=null; textSize=30f;contentDescription="Закрыть"
     },dp(48),dp(48))
     root.addView(header,-1,-2)
-    val hint=label("1 палец — текст  ·  2 — зум и сдвиг",13f).apply {
+    val gestureHint=label("1 палец — текст  ·  2 — зум и сдвиг",13f).apply {
         setTextColor(Color.LTGRAY);maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END
     }
-    root.addView(hint,-1,-2)
+    root.addView(gestureHint,-1,-2)
     root.addOnLayoutChangeListener { _,_,_,_,_,_,_,_,_ ->
         val v=if(root.height<dp(540))View.GONE else View.VISIBLE
-        if(hint.visibility!=v)hint.visibility=v
+        if(gestureHint.visibility!=v)gestureHint.visibility=v
     }
     val field=EditText(this).apply {
         hint="Выбери текст на снимке"
