@@ -11,8 +11,22 @@
  const generated=new WeakMap();
  let suggestion=null;
  let sequence = 0, timer;
+ const offers=[$('editorCambridge'),$('lookupCambridge')];
+ function offerCambridge(word){
+  const request=sequence;
+  for(const link of offers){
+   link.textContent='Посмотреть «'+word+'» в Cambridge Dictionary ↗';
+   link.hidden=false;
+   link.onclick=()=>{
+    if(sequence===request && !link.hidden && $('fWord').value.trim()===word)$('openCambridge').onclick();
+   };
+  }
+ }
  function reset(message = '') {
   sequence++;
+  const retry=message && offers.some(link=>link.hidden===false);
+  for(const link of offers)link.hidden=true;
+  if(retry)offerCambridge($('fWord').value.trim());
   clearTimeout(timer);
   button.disabled = false;
   status.textContent = message;
@@ -148,8 +162,10 @@
     if(senses.length===12)break;
    }
    const wiki=senses.some(x=>x.source==='wiki');
-   if (!data.translation && !data.ipa && !senses.length)
-    return reset('Нет результатов. Проверь интернет или введи начальную форму слова.');
+   if (!data.translation && !data.ipa && !senses.length){
+    reset('Поиск не дал результатов.');
+    return offerCambridge(word);
+   }
    const multiple=senses.length>1;
    status.textContent = data.local && !data.pack ? '' : [data.pack?'FreeDict · '+data.lemma:data.local?'Примеры LexiCards':wiki?'FreeDictionaryAPI.com':'Словарный поиск',data.ipa,
      !data.local && data.translation?'MyMemory · '+data.translation:'',multiple?'Выбери значение по контексту.':''].filter(Boolean).join(' · ');
@@ -379,8 +395,9 @@
     }
     if(row)return window.lookupDone(id,{local:true,pack:true,lemma:row.lemma,pairs:row.pairs,
       senses:row.meanings.map((meaning,i)=>({meaning,definition:meaning,pairIndex:row.links?.[i]}))});
-    if(localOnly())return reset('В офлайн-словаре не найдено. Попробуй начальную форму или включи сетевой поиск.');
-    search(auto,true);
+    if(localOnly())reset('В офлайн-словаре нет такого слова или выражения.');
+    else search(auto,true);
+    offerCambridge(word);
    };
    return AndroidBridge.offlineLookup(word,id);
   }

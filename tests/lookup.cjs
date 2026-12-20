@@ -163,3 +163,21 @@ test('a dictionary sense retains its part without a matching sentence',()=>{
  pick.onclick();
  assert.equal(badge.hidden,true);
 });
+test('open up miss offers Cambridge without sending anything until tapped',()=>{
+ const {$,calls,ctx}=harness(true);
+ ctx.AndroidBridge.openCambridge=w=>calls.push(['cambridge',w]);
+ $('autoFill').checked=true;
+ $('fWord').value='open up';
+ ctx.onCardShare('word','open up');
+ const id=calls[0][2];
+ ctx.offlineDone(id,null);
+ assert.deepEqual(calls,[['offline','open up',id]]);
+ assert.equal($('editorCambridge').hidden,false);
+ $('editorCambridge').onclick();
+ assert.deepEqual(calls.at(-1),['cambridge','open up']);
+ assert.equal($('offlineOnly').checked,true);
+ $('fWord').value='book';$('fWord').input();
+ ctx.offlineDone(id,null);
+ assert.equal($('editorCambridge').hidden,true);
+ assert.equal($('lookupCambridge').hidden,true);
+});

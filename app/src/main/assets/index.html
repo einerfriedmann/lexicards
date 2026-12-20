@@ -40,6 +40,7 @@
  <div id="formError" class="inline-error hidden" role="alert"></div>
  <div class="deck-line"><span data-icon="cards"></span><select id="fDeck" aria-label="Колода"></select><span data-icon="chevron-down"></span><span id="draftIcon" data-icon="shield" title="На устройстве"></span></div>
  <div class="entry-line"><textarea rows="1" id="fWord" aria-label="Слово или выражение" placeholder="Слово" autocapitalize="none" autocomplete="off" maxlength="20000" aria-describedby="formError" enterkeyhint="search"></textarea><button type="button" class="icon-button" data-icon="search" aria-label="Найти в словарях" id="findWord"></button></div>
+ <p id="autoStatus" role="status"></p><button hidden type="button" class="cambridge-link" id="editorCambridge"></button>
  <div class="pron-line"><input id="fIpa" aria-label="Транскрипция IPA" placeholder="/IPA/" maxlength="20000"><button class="icon-button" aria-label="Произнести слово" data-icon="sound" onclick="readField('fWord')"></button></div>
  <div class="entry-line translation-line"><textarea rows="1" id="fTranslation" aria-label="Основное значение" placeholder="Перевод" maxlength="20000" aria-describedby="formError"></textarea><button id="meaningPicker" class="icon-button" aria-label="Выбрать значение" data-icon="chevron-down"></button></div>
  <div class="quote-block"><div id="primaryPart" class="pos-tag" hidden></div>
@@ -48,7 +49,7 @@
  </div>
  <div id="additionalExamples"></div>
  <div class="add-options"><button id="addMeaning" onclick="appendExampleEditorRow({focusMeaning:true})"><span data-icon="plus"></span>Значение</button><button id="addEditorExample" onclick="appendExampleEditorRow()"><span data-icon="plus"></span>Пример</button></div>
- <p id="autoStatus" role="status"></p><p id="draftStatus" class="draft-status" role="status"></p>
+ <p id="draftStatus" class="draft-status" role="status"></p>
  <div class="editor-actions"><button class="primary-button full-width" aria-label="Сохранить карточку" onclick="saveCard()"><span data-icon="check"></span>Сохранить</button></div>
 </section>
 <dialog id="cardSettings" class="focus-sheet" aria-labelledby="settingTitle">
@@ -62,7 +63,8 @@
 </dialog>
 <dialog id="wordLookup" class="focus-sheet" aria-labelledby="lookupTitle">
  <div class="dialog-top"><h2 id="lookupTitle">Значения</h2><button class="icon-button" data-icon="close" aria-label="Закрыть словарь" onclick="$('wordLookup').close()"></button></div>
- <div class="sheet-content"><p id="lookupStatus" role="status"></p><div id="lookupResults"></div></div>
+ <div class="sheet-content"><p id="lookupStatus" role="status"></p><button hidden type="button" class="cambridge-link" id="lookupCambridge"></button>
+ <div id="lookupResults"></div></div>
  <div id="choiceTools" hidden><div class="choice-links"><button id="appendMeaning">+ Значение</button><button id="onlyExample">Только пример</button></div><button id="applySense" class="primary-button full-width">Применить</button></div>
 </dialog>
 <section id="decks" class="hidden">

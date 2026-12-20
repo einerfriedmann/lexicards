@@ -295,6 +295,33 @@ const server = {close() {}};
   await page.setViewportSize({width:390,height:844});await seed([card('curious',[{id:'one',text:'I am curious about the world.',translation:'Мне интересен мир.'},{id:'two',text:'My curious friend asked another question.',translation:'Мой любопытный друг задал ещё вопрос.'},{id:'three',text:'Stay curious, even when it is difficult.',translation:'Сохраняй любопытство, даже когда трудно.'}])]);
   await page.evaluate(()=>{startReview();reveal();});await page.screenshot({path:path.join(output,'examples-review-390.png'),fullPage:true,animations:'disabled'});
   await page.locator('#rateBtns button').first().click();await idle();await page.locator('#newExampleText').fill('I am curious to try this myself.');await page.screenshot({path:path.join(output,'examples-own-phrase-390.png'),fullPage:true,animations:'disabled'});
+  await check('open up miss opens Cambridge explicitly and preserves the draft',async()=>{
+   await page.addInitScript(()=>{
+    window.opened=[];
+    window.AndroidBridge={
+     offlineLookup:(word,id)=>window.offlineDone(id,null),
+     openCambridge:word=>opened.push(word)
+    };
+   });
+   await page.reload();await idle();
+   await page.setViewportSize({width:320,height:740});
+   await page.evaluate(()=>{resetForm();show('add');});
+   await page.locator('#fWord').fill('open up');
+   await page.locator('#fExample').fill('It took me a while to open up.');
+   await page.locator('#findWord').click();
+   const link=page.locator('#lookupCambridge');
+   assert.match(await link.textContent(),/open up.*Cambridge Dictionary/);
+   assert.deepEqual(await page.evaluate(()=>opened),[]);
+   assert.ok(await link.evaluate(b=>b.scrollWidth<=b.clientWidth && b.clientHeight>=46));
+   await link.click();
+   assert.deepEqual(await page.evaluate(()=>opened),['open up']);
+   await page.evaluate(()=>$('wordLookup').close());
+   assert.equal(await page.locator('#fExample').inputValue(),'It took me a while to open up.');
+   await page.locator('#fWord').fill('book');
+   assert.equal(await page.locator('#editorCambridge').isVisible(),false);
+   await page.locator('#findWord').click();
+   assert.equal(await link.isVisible(),false);
+  });
   assert.deepEqual(pageErrors,[]);assert.deepEqual(external,[]);fs.writeFileSync(path.join(output,'examples.json'),JSON.stringify({passed,pageErrors,external,alerts},null,2));console.log('All '+passed.length+' example checks passed.');
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

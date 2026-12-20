@@ -85,3 +85,4 @@ body:has(.focus-sheet[open]){overflow:hidden}
 #applySense:disabled{opacity:.55}
 .pos-tag:not([hidden]){display:block;width:fit-content;max-width:100%;margin:6px 0;padding:3px 9px;border-radius:8px;background:rgba(147,232,206,.12);color:var(--accent);font-size:13px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
 .pos-tag[hidden]{display:none!important}
+#add .cambridge-link:not([hidden]),#wordLookup .cambridge-link:not([hidden]){display:block;width:100%;margin:8px 0 14px;padding:12px 14px;min-height:48px;border-radius:14px;border:1px solid var(--accent);background:rgba(147,232,206,.08);color:var(--accent);font:inherit;font-weight:600;line-height:1.4;text-align:left;white-space:normal;overflow-wrap:anywhere}
