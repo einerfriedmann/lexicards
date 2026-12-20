@@ -149,3 +149,17 @@ test('switching a meaning swaps or removes only the suggested pair',()=>{
  boxes[0].children[0].onclick();boxes[1].children[0].onclick();$('applySense').onclick();
  assert.equal($('fExample').value,'My own example.');
 });
+test('a dictionary sense retains its part without a matching sentence',()=>{
+ const {$,calls,ctx}=harness(true);
+ vm.runInNewContext(fs.readFileSync(__dirname+'/../app/src/main/assets/parts.js','utf8'),ctx);
+ $('findWord').onclick();
+ ctx.offlineDone(calls.at(-1)[2],{lemma:'hold',meanings:['захват','держать'],parts:'nv',pairs:[]});
+ const picks=$('lookupResults').children.filter(x=>x.className==='sense-option');
+ const pick=picks[1].children[0];
+ pick.onclick();
+ const badge=pick.children[0].children.find(x=>x.className==='pos-tag');
+ assert.equal(badge.textContent,'глагол');
+ assert.equal(badge.hidden,false);
+ pick.onclick();
+ assert.equal(badge.hidden,true);
+});

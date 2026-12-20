@@ -209,6 +209,25 @@ const server = {close() {}};
    }
    await page.evaluate(()=>resetForm());
   });
+  await check('class distinguishes a lesson from classifying, even after reload',async()=>{
+   await seed([]);
+   await page.evaluate(()=>{resetForm();show('add');});
+   await page.locator('#fWord').fill('class');
+   await page.locator('#findWord').click();
+   const opts=page.locator('#lookupResults .pick-sense');
+   await opts.first().click();
+   await opts.filter({hasText:'классифицировать'}).click();
+   assert.deepEqual(await page.locator('#lookupResults .pos-tag:visible').allTextContents(),['существительное','глагол']);
+   assert.match(await opts.last().textContent(),/class a tomato as a fruit/);
+   await page.locator('#applySense').click();
+   await page.getByRole('button',{name:'Сохранить карточку',exact:true}).click();await idle();
+   await page.reload();await idle();
+   await page.evaluate(()=>{startReview();reveal();});
+   assert.equal(await page.locator('#reviewPart').textContent(),'существительное');
+   await page.locator('#reviewExampleNext').click();
+   assert.equal(await page.locator('#reviewPart').textContent(),'глагол');
+   assert.match(await page.locator('#backExample').textContent(),/class a tomato/);
+  });
   await check('Part of speech follows the selected book sentence through save and review',async()=>{
    await seed([]);
    await page.evaluate(()=>{resetForm();show('add');});

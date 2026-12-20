@@ -69,7 +69,7 @@ function renderExamples(scope,card,index) {
  view.index=Math.max(0,Math.min(view.index,items.length-1));
  const item=items[view.index],review=scope==='review';
  $(review?'backTranslation':'deckTranslation').textContent=item?.meaning||card.translation;
- window.showPart?.($(scope+'Part'),card.word,item?.text);
+ window.showPart?.($(scope+'Part'),card.word,item?.text,null,item?.meaning||card.translation);
  $(review?'backExample':'deckExample').textContent=item?.text||'Пример пока не добавлен.';
  $(review?'backNote':'deckExampleRu').textContent=item?.translation||'';
  $(review?'reviewSpeakExample':'speakExampleBtn').classList.toggle('hidden',!item?.text.trim());

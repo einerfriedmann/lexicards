@@ -55,7 +55,8 @@ def build_parts(buckets, fetch, out):
     assert label('book','I read a book.')=='n' and label('book','I will book a room.')=='v'
     labels={}
     for bucket in buckets:
-        for word,(_,pairs,_) in bucket.items():
+        for word,row in bucket.items():
+            pairs=row[1]
             if not re.fullmatch('[a-z]+',word):continue
             for en,_,_ in pairs:
                 code=label(word,en)

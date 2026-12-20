@@ -19,21 +19,41 @@
   if(['very','really','too','quite','so'].includes(prev)&&word.endsWith('ly'))return 'r';
   return '';
  }
- window.showPart=(element,term,phrase,hint)=>{
+ const grammar=new Map();
+ function byMeaning(word,meaning){
+  const row=typeof localMeanings==='undefined'?null:localMeanings[word];
+  const exact=Array.isArray(row)?row.slice(1).find(x=>x[0]===meaning)?.[3]:null;
+  return exact||grammar.get(word+'|'+meaning);
+ }
+ window.registerGrammar=(word,meanings,parts)=>{
+  meanings.forEach((meaning,i)=>{
+   if(labels[parts?.[i]])grammar.set(word.trim().toLowerCase()+'|'+meaning,parts[i]);
+  });
+ };
+ window.sentenceTag=(word,text)=>{
+  let h=2166136261;
+  for(const c of word+'|'+text)h=Math.imul(h^c.codePointAt(0),16777619)>>>0;
+  return window.exampleTags?.[h];
+ };
+ window.compatibleExample=(word,meaning,text)=>{
+  const part=byMeaning(word,meaning),tag=window.sentenceTag(word,text);
+  return !part||!tag||part===tag||[part,tag].every(x=>x==='n'||x==='N');
+ };
+ window.showPart=(element,term,phrase,hint,meaning='')=>{
   if(!element)return;
   const word=(term||'').trim().toLowerCase(),text=(phrase||'').trim();
-  let label='';
+  const tag=codes.get(String(hint||'').toLowerCase());
+  let code=word&&(byMeaning(word,meaning.trim())||tag);
   if(word&&text){
    const curated=typeof localMeanings==='undefined'?null:localMeanings[word];
    const explicit=Array.isArray(curated)?curated.slice(1).find(x=>x[1]===text)?.[3]:null;
    const key=word+'|'+text;
-   let h=2166136261;
-   for(const c of key)h=Math.imul(h^c.codePointAt(0),16777619)>>>0;
-   const tag=codes.get(String(hint||'').toLowerCase());
    if(tag)hints.set(key,tag);
-   const code=explicit||window.exampleTags?.[h]||hints.get(key)||infer(word,text);
-   label=labels[code]||'';
+   code=explicit||window.sentenceTag(word,text)||hints.get(key)||code||infer(word,text);
   }
+  let label=labels[code]||'';
+  if(!label&&word&&meaning&&meaning.split(',').every(t=>/^[а-яё]{3,}(?:ать|ять|ить|овать|ировать|еть)(?:ся)?$/i.test(t.replace(/́/g,'').trim())))
+   label='вероятно, глагол';
   element.hidden=!label;
   if(element.textContent!==label)element.textContent=label;
  };

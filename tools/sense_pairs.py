@@ -70,7 +70,7 @@ def align(meanings,examples):
     pairs=[]
     for _,pair in [picks[i] for i in order if i in picks]+[(0,p) for p in examples]:
         if all(old[0]!=pair[0] for old in pairs):pairs.append(pair)
-        if len(pairs)==3:break
+        if len(pairs)==max(3,len(picks)):break
     links=[pairs.index(picks[i][1]) if i in picks and picks[i][1] in pairs else -1 for i in order]
     return [[meanings[i] for i in order],pairs,links if picks else []]
 

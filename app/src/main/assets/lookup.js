@@ -168,10 +168,12 @@
    }
    if(enabled() && !data.local && senses.length)cache(word,{...data,senses});
    const pairs=(data.pairs||[]).filter(([en,ru])=>en?.trim() && ru?.trim());
+   const compatible=(meaning,pair)=>!window.compatibleExample||window.compatibleExample(data.lemma||word.toLowerCase(),meaning,pair[0]);
    function matchPair(meaning){
     if(!data.pack)return null;
     const index=senses.find(x=>x.meaning===meaning)?.pairIndex;
-    return Number.isInteger(index) && index>=0 ? data.pairs[index] : null;
+    const pair=Number.isInteger(index) && index>=0 ? data.pairs[index] : null;
+    return pair && compatible(meaning,pair)?pair:null;
    }
    function rememberSuggestion(en,ru){
     suggestion=en?{word,first,card,en,ru}:null;
@@ -214,9 +216,9 @@
     for(const o of options){
      const active=selected.has(o.sense), item=entry(o.sense);
      o.pick.setAttribute('aria-pressed',String(active));
-     window.showPart?.(o.badge,word,active?item.text:"",o.sense.part);
+     window.showPart?.(o.badge,active?word:'',item.text,o.sense.part,item.meaning);
      o.example.hidden=!active;
-     o.example.textContent=item.text||'Нет связанного примера. Можно добавить свой.';
+     o.example.textContent=item.text||'В словаре нет примера для этого значения.';
      o.translation.hidden=!active||!item.translation;
      o.translation.textContent=item.translation;
      o.credit.hidden=!active||!item.credit;
@@ -266,10 +268,11 @@
      });
      const originalRu=sense.ru;
     }
-    if(pairs.length){
+    const candidates=pairs.filter(p=>compatible(sense.meaning,p));
+    if(candidates.length){
      const manual=option.manual=document.createElement('details');
      const label=document.createElement('summary');label.textContent='Выбрать вручную · Tatoeba';manual.append(label);
-     for(const pair of pairs){
+     for(const pair of candidates){
       const b=action(manual,pair.join('\n'),()=>{sense.manual=pair;manual.open=false;refresh();});
       b.className='secondary manual-pair';
      }
@@ -368,6 +371,12 @@
    window.offlineDone=(request,row)=>{
     if(request!==id || sequence!==id)return;
     if(!current())return reset();
+    if(row){
+     window.registerGrammar?.(row.lemma,row.meanings,row.parts);
+     if(row.lemma!==word)window.registerGrammar?.(word,row.meanings,row.parts);
+     const curated=window.offlineEntry?.(row.lemma);
+     if(curated)return window.lookupDone(id,curated);
+    }
     if(row)return window.lookupDone(id,{local:true,pack:true,lemma:row.lemma,pairs:row.pairs,
       senses:row.meanings.map((meaning,i)=>({meaning,definition:meaning,pairIndex:row.links?.[i]}))});
     if(localOnly())return reset('В офлайн-словаре не найдено. Попробуй начальную форму или включи сетевой поиск.');

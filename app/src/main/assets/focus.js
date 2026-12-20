@@ -19,9 +19,9 @@ function readField(id){
    field.style.height=field.scrollHeight+2+'px';
   }
   const value=example.value,term=word.value.trim(),at=value.toLowerCase().indexOf(term.toLowerCase());
-  window.showPart($('primaryPart'),term,value);
+  window.showPart($('primaryPart'),term,value,null,$('fTranslation').value);
   for(const row of $('additionalExamples').children){
-   window.showPart(row.querySelector('.pos-tag'),term,row.querySelector('[data-example-text]').value);
+   window.showPart(row.querySelector('.pos-tag'),term,row.querySelector('[data-example-text]').value,null,row.querySelector('[data-meaning]').value);
   }
   const highlight=term && at>=0 && document.activeElement!==example;
   mirror.hidden=!highlight;

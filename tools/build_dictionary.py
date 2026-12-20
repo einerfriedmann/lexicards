@@ -17,6 +17,12 @@ base='https://download.freedict.org/generated/eng-rus/'
 tei=fetch(base+'eng-rus.tei','eng-rus.tei')
 
 d=collections.defaultdict(list)
+grammar=collections.defaultdict(set)
+pos_names={'n':'n','noun':'n','v':'v','verb':'v','adj':'a','adjective':'a','adv':'r','adverb':'r',
+           'prep':'i','preposition':'i','pron':'p','pronoun':'p','conj':'c','conjunction':'c',
+           'interjection':'u','interj':'u','proper noun':'N','phrasal verb':'f','determiner':'d'}
+def key_for(row):
+    return frozenset(t.strip().lower().replace('ё','е').replace('́','') for t in row.split(','))
 def val(e):return ' '.join(''.join(e.itertext()).split())
 for _,entry in ET.iterparse(tei):
     if entry.tag.split('}')[-1]!='entry':continue
@@ -25,10 +31,15 @@ for _,entry in ET.iterparse(tei):
     if word is None:continue
     key=val(word).lower()
     if not key or len(key)>90:continue
+    if key=='class':print('CLASS XML',ET.tostring(entry,encoding='unicode')[:600],flush=True)
+    entry_pos=entry.findall('./gramGrp/pos')
     for sense in entry.iter('sense'):
         ru=[val(q) for q in sense.findall('./cit/quote') if re.search('[а-яё]',val(q),re.I)]
         if not ru:continue
         row=', '.join(dict.fromkeys(ru[:5]))
+        for tag in sense.findall('./gramGrp/pos') or sense.findall('./pos') or entry_pos:
+            code=pos_names.get(val(tag).lower().rstrip('.'))
+            if code:grammar[key,key_for(row[:180])].add(code)
         if row not in d[key] and len(d[key])<8:d[key].append(row[:180])
     entry.clear()
 # Collapse permutations before ranking. Avoid mixing nominal and verbal senses.
@@ -57,7 +68,7 @@ with zipfile.ZipFile(corpus) as z:
         for word in candidates:
             if word not in d:continue
             rows=pairs[word]
-            if len(rows)<48 and all(x[0]!=en for x in rows):rows.append(parts)
+            if len(rows)<128 and all(x[0]!=en for x in rows):rows.append(parts)
 print('OFFLINE contexts',len(pairs),flush=True)
 assert len(pairs)>2000
 buckets=[{} for _ in range(512)]
@@ -66,6 +77,17 @@ for word,meanings in d.items():
 garden=buckets[zlib.crc32(b'garden')%512]['garden']
 assert garden[0][0]=='сад' and garden[2][0]>=0, garden
 print('OFFLINE aligned',sum(bool(v[2]) for b in buckets for v in b.values()))
+tagged=0
+for bucket in buckets:
+    for word,row in bucket.items():
+        parts=''
+        for meaning in row[0]:
+            tags=grammar.get((word,key_for(meaning)),set())
+            parts+=next(iter(tags)) if len(tags)==1 else '-'
+        if parts.strip('-'):
+            row.append(parts)
+            tagged+=len(parts.replace('-',''))
+print('SENSE TAGS',tagged,flush=True)
 for i,bucket in enumerate(buckets):
     (out/f'{i}.json').write_text(json.dumps(bucket,ensure_ascii=False,separators=(',',':')))
 (out/'count.txt').write_text(str(len(d)))
