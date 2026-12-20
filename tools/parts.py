@@ -34,6 +34,13 @@ def build_parts(buckets, fetch, out):
                     for label, weight in weights.get(key,{}).items():
                         scores[label] += weight
                 tag = max(scores, key=lambda x:(scores[x],x))
+            # The frequency dictionary can force a noun even after a modal.
+            # A bare verb is expected in "will book a room" or "can light the fire".
+            if (tags[-1]=='MD' and ctx[i+1] in {'a','an','the','my','your','our','their','his','her','it'}
+                    and tag in {'NN','NNS','NNP','JJ'}):
+                tag='VB'
+            if tags[-1]=='DT' and ctx[i+1] in {'.','!','?',',','-END-'} and tag.startswith('VB'):
+                tag='NN'
             tags.append(tag)
         return list(zip(ctx[2:-2],tags[2:]))
 
@@ -44,6 +51,7 @@ def build_parts(buckets, fetch, out):
     def label(word,en):
         matches={codes.get(tag) for w,tag in parse(en) if w==word}
         return next(iter(matches)) if len(matches)==1 else None
+    print('POS sample',parse('I read a book.'),parse('I will book a room.'),flush=True)
     assert label('book','I read a book.')=='n' and label('book','I will book a room.')=='v'
     labels={}
     for bucket in buckets:
