@@ -65,11 +65,11 @@ internal class ScanButtons(context:Context, val first:Button, val second:Button)
         val buttons=listOf(first,second)
         buttons.forEach {
             it.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP,font)
-            it.minHeight=target
-            it.minimumHeight=target
+            if(it.minHeight!=target)it.minHeight=target
+            if(it.minimumHeight!=target)it.minimumHeight=target
             it.setPadding(context.px(8),context.px(6),context.px(8),context.px(6))
         }
-        val stack=buttons.any { it.paint.measureText(it.text.toString())+it.paddingLeft+it.paddingRight+context.px(4)>half }
+        val stack=half<context.px(98+size*12) || buttons.any { it.paint.measureText(it.text.toString())+it.paddingLeft+it.paddingRight+context.px(4)>half }
         orientation=if(stack)VERTICAL else HORIZONTAL
         buttons.forEachIndexed { index,button ->
             val lp=button.layoutParams as LayoutParams
