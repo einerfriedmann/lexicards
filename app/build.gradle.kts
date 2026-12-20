@@ -15,9 +15,9 @@ android {
         applicationId = "com.lexicards.app.next"
         minSdk = 26
         targetSdk = 35
-        versionCode = 16
+        versionCode = 17
         manifestPlaceholders["appLabel"] = "LexiCards New"
-        versionName = "0.12.0"
+        versionName = "0.13.0"
     }
     buildTypes.getByName("debug") {
         applicationIdSuffix = ".sharepreview"
@@ -56,9 +56,22 @@ android {
     }
 }
 dependencies {
+    implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("androidx.webkit:webkit:1.12.1")
     implementation("androidx.activity:activity-ktx:1.10.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
 }
 
+
+val dictionaryDir = layout.buildDirectory.dir("generated/lexiAssets")
+val buildDictionary by tasks.registering(Exec::class) {
+    val script = rootProject.file("tools/build_dictionary.py")
+    inputs.file(script)
+    outputs.dir(dictionaryDir)
+    commandLine("python3", script.absolutePath, dictionaryDir.get().asFile.absolutePath)
+}
+android.sourceSets.getByName("stable").assets.srcDir(dictionaryDir)
+tasks.matching { it.name == "preStableBuild" || it.name == "mergeStableAssets" }.configureEach {
+    dependsOn(buildDictionary)
+}

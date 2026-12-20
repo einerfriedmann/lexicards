@@ -1,0 +1,55 @@
+"""Build separate read-only EN-RU dictionary buckets. No user data is used."""
+import collections, json, pathlib, re, sys, subprocess, zipfile, zlib
+import xml.etree.ElementTree as ET
+out=pathlib.Path(sys.argv[1])/'lexicon'
+out.mkdir(parents=True,exist_ok=True)
+tmp=out.parent.parent/'lexi-download'
+tmp.mkdir(exist_ok=True)
+def fetch(url,name):
+    f=tmp/name
+    if not f.exists():
+        target=f.with_suffix('.part')
+        subprocess.run(['curl','-fsSL','--retry','2','--max-time','95',url,'-o',str(target)],check=True)
+        target.replace(f)
+    return f
+base='https://download.freedict.org/generated/eng-rus/'
+tei=fetch(base+'eng-rus.tei','eng-rus.tei')
+print('OFFLINE',tei.read_bytes()[:1300],flush=True)
+d=collections.defaultdict(list)
+def val(e):return ' '.join(''.join(e.itertext()).split())
+for _,entry in ET.iterparse(tei):
+    if entry.tag.split('}')[-1]!='entry':continue
+    for node in entry.iter():node.tag=node.tag.split('}')[-1]
+    word=entry.find('.//orth')
+    if word is None:continue
+    key=val(word).lower()
+    if not key or len(key)>90:continue
+    for sense in entry.iter('sense'):
+        ru=[val(q) for q in sense.findall('./cit/quote') if re.search('[а-яё]',val(q),re.I)]
+        if not ru:continue
+        row=', '.join(dict.fromkeys(ru[:5]))
+        if row not in d[key] and len(d[key])<8:d[key].append(row[:180])
+    entry.clear()
+print('OFFLINE words',len(d),d.get('run'),flush=True)
+assert len(d)>10000
+(out/'COPYING.txt').write_bytes(fetch(base+'COPYING','COPYING').read_bytes())
+pairs=collections.defaultdict(list)
+corpus=fetch('https://www.manythings.org/anki/rus-eng.zip','rus-eng.zip')
+with zipfile.ZipFile(corpus) as z:
+    for line in z.open('rus.txt'):
+        parts=line.decode('utf8').strip().split('\t')
+        if len(parts)!=3:continue
+        en,ru,credit=parts
+        if not 5<=len(en.split())<=14 or len(en)>120 or len(ru)>170 or not credit:continue
+        for word in set(re.findall("[a-z]+(?:'[a-z]+)?",en.lower())):
+            if word not in d:continue
+            rows=pairs[word]
+            if len(rows)<3 and all(x[0]!=en for x in rows):rows.append(parts)
+print('OFFLINE contexts',len(pairs),flush=True)
+assert len(pairs)>2000
+buckets=[{} for _ in range(512)]
+for word,meanings in d.items():
+    buckets[zlib.crc32(word.encode())%512][word]=[meanings,pairs.get(word,[])]
+for i,bucket in enumerate(buckets):
+    (out/f'{i}.json').write_text(json.dumps(bucket,ensure_ascii=False,separators=(',',':')))
+(out/'count.txt').write_text(str(len(d)))
