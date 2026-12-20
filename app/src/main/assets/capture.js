@@ -25,6 +25,7 @@ function writeCaptureEnvelope(state) {
  updateDraftResume(state);
 }
 function draftStatus(message,failed = false) {
+ $('draftStatus').classList.toggle('sr-only',!failed);
  $('draftStatus').textContent = message;
  $('draftStatus').style.color = failed ? 'var(--red)' : '';
 }

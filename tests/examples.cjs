@@ -191,6 +191,7 @@ const server = {close() {}};
   await check('Focus editor and bottom sheet fit narrow phones',async()=>{
    await seed([]);
    await page.evaluate(()=>{resetForm();show('add');});
+   await page.setViewportSize({width:390,height:844});await page.evaluate(()=>$('toast').classList.add('hidden'));
    await page.locator('#fWord').fill('charge');
    await page.locator('#findWord').click();
    await page.waitForTimeout(300);

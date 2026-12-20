@@ -1,7 +1,7 @@
 {
   "name": "lexicards-android",
   "private": true,
-  "version": "0.11.0",
+  "version": "0.14.0",
   "scripts": {
     "test": "node tools/check-stable.cjs && node tests/lookup.cjs && node tests/review.cjs && node tests/regression.cjs && node tests/examples.cjs"
   },

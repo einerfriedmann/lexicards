@@ -41,6 +41,37 @@ class ScanTile : TileService() {
 }
 
 open class ImportActivity : Activity() {
+    internal val scanWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private var voice: android.speech.tts.TextToSpeech? = null
+    private var ready = false
+    private var pendingWord = ""
+
+    internal fun pronounce(word:String) {
+        pendingWord=word
+        if(voice==null){
+            voice=android.speech.tts.TextToSpeech(this) { status ->
+                if(isDestroyed || isFinishing)return@TextToSpeech
+                val engine=voice ?: return@TextToSpeech
+                ready=status==android.speech.tts.TextToSpeech.SUCCESS &&
+                    engine.setLanguage(java.util.Locale.UK)>=0
+                if(ready && pendingWord.isNotEmpty())pronounce(pendingWord)
+                else if(!ready)Toast.makeText(this,"Проверь английский голос в настройках Android.",Toast.LENGTH_SHORT).show()
+            }
+        }else if(ready)voice?.speak(word,android.speech.tts.TextToSpeech.QUEUE_FLUSH,null,"scan")
+    }
+
+    override fun onStop() {
+        pendingWord=""
+        voice?.stop()
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        scanWorker.shutdownNow()
+        voice?.shutdown()
+        super.onDestroy()
+    }
+
     @Suppress("DEPRECATION")
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)

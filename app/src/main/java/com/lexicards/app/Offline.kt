@@ -6,6 +6,18 @@ import java.util.Locale
 import java.util.zip.CRC32
 
 internal object Offline {
+    @Volatile private var common: JSONObject? = null
+
+    fun preview(assets:AssetManager,input:String):String? {
+        val key=input.trim().lowercase(Locale.ENGLISH)
+        val curated=common ?: assets.open("senses.js").bufferedReader().use {
+            JSONObject(it.readText().substringAfter("const localMeanings = ").substringBefore("};\nfunction offlineEntry")+"}")
+        }.also { common=it }
+        val choices=curated.optJSONArray(key)
+        if(choices!=null)return choices.getJSONArray(1).getString(0)
+        return read(assets,key)?.optJSONArray("meanings")?.optString(0)
+    }
+
     fun read(assets: AssetManager, input:String):JSONObject? {
         val key=input.trim().lowercase(Locale.ENGLISH).replace('’','\'').replace(Regex("\\s+")," ")
         if(key.length !in 1..100)return null

@@ -66,3 +66,12 @@ body[data-page=add]{background:#09171e}
 #cardSettings .danger{color:var(--red)}
 body:has(.focus-sheet[open]){overflow:hidden}
 #add [hidden],.focus-sheet [hidden]{display:none!important}
+#add .focus-heading{margin-top:12px}
+#add #autoStatus:empty,#lookupStatus:empty{display:none}
+.focus-sheet .dialog-top{touch-action:none;user-select:none;cursor:grab}
+#wordLookup .dialog-top:before{content:'';position:absolute;left:0;right:0;top:0;height:24px}
+#wordLookup .dialog-top{padding-top:6px}
+#add .quote-block textarea,#exampleMirror{line-height:1.42}
+#add #exampleMirror{line-height:1.35}
+#add #fExample{line-height:1.35}
+@media(min-height:780px){#add .deck-line{margin-bottom:38px}.translation-line{margin-top:32px}}

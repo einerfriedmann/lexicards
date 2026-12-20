@@ -36,7 +36,23 @@ function readField(id){
  word.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('findWord').click();}});
  for(const sheet of document.querySelectorAll('.focus-sheet')){
   sheet.addEventListener('click',e=>{if(e.target===sheet && e.clientY<sheet.getBoundingClientRect().top)sheet.close();});
-  sheet.addEventListener('close',refresh);
+  const top=sheet.querySelector('.dialog-top');
+  let drag=null;
+  top.addEventListener('pointerdown',e=>{
+   if(e.target.closest('button'))return;
+   drag=e.clientY;top.setPointerCapture(e.pointerId);
+  });
+  top.addEventListener('pointermove',e=>{
+   if(drag!==null)sheet.style.transform='translateY('+Math.max(0,e.clientY-drag)+'px)';
+  });
+  function release(e){
+   if(drag!==null && e.type==='pointerup' && e.clientY-drag>70)sheet.close();
+   drag=null;sheet.style.transform='';
+  }
+  top.addEventListener('pointerup',release);
+  top.addEventListener('pointercancel',release);
+  sheet.addEventListener('close',()=>{release({});refresh();});
+
  }
  window.refreshFocus=refresh;
  refresh();

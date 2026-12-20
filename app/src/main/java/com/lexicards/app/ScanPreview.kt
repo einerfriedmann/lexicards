@@ -9,9 +9,9 @@ import android.view.*
 import android.widget.*
 import com.google.mlkit.vision.text.Text
 
-private val ink = Color.rgb(16,25,28)
-private val mint = Color.rgb(181,230,206)
-private val panel = Color.rgb(33,48,53)
+private val ink = Color.rgb(9,23,30)
+private val mint = Color.rgb(169,235,210)
+private val panel = Color.rgb(24,43,51)
 private fun Activity.dp(x:Int) = (resources.displayMetrics.density*x).toInt()
 private fun Activity.box(color:Int) = GradientDrawable().apply {
     cornerRadius=dp(16).toFloat()
@@ -57,7 +57,7 @@ internal fun scanSelection(words:List<ScanToken>,a:Int,b:Int):String {
 }
 
 @SuppressLint("ClickableViewAccessibility")
-internal fun Activity.showScan(bitmap:Bitmap,result:Text,send:(String,String)->Unit) {
+internal fun ImportActivity.showScan(bitmap:Bitmap,result:Text,send:(String,String)->Unit) {
     val lines=result.textBlocks.flatMap { it.lines }
     val words=lines.flatMapIndexed { i,line -> line.elements.mapNotNull { e ->
         e.boundingBox?.let { ScanToken(e.text,it,i) }
@@ -66,9 +66,11 @@ internal fun Activity.showScan(bitmap:Bitmap,result:Text,send:(String,String)->U
     val header=LinearLayout(this).apply { gravity=Gravity.CENTER_VERTICAL }
     fun weight()=LinearLayout.LayoutParams(0,-2,1f)
     header.addView(label("Скан текста",22f).apply { setTypeface(typeface,Typeface.BOLD) },weight())
-    header.addView(pill("Закрыть"){ finish() })
+    header.addView(pill("×"){ finish() }.apply {
+        background=null; textSize=30f;contentDescription="Закрыть"
+    },dp(48),dp(48))
     root.addView(header,-1,-2)
-    root.addView(label("Коснись слова или проведи по фразе").apply { setTextColor(mint) },-1,-2)
+    root.addView(label("Коснись слова или проведи по фразе").apply { setTextColor(Color.LTGRAY) },-1,-2)
     val field=EditText(this).apply {
         hint="Выбери текст на снимке"
         setHintTextColor(Color.LTGRAY)
@@ -79,12 +81,56 @@ internal fun Activity.showScan(bitmap:Bitmap,result:Text,send:(String,String)->U
         minHeight=dp(50)
         background=box(panel)
     }
+    val overlay=FrameLayout(this)
+    val bubble=pill(""){ pronounce(field.text.toString()) }.apply {
+        visibility=View.GONE
+        maxLines=2
+        maxWidth=(resources.displayMetrics.widthPixels*.69f).toInt()
+        ellipsize=android.text.TextUtils.TruncateAt.END
+        elevation=dp(6).toFloat()
+        background=box(panel).apply { setStroke(dp(1),mint) }
+        val speaker=getDrawable(android.R.drawable.ic_lock_silent_mode_off)?.mutate()
+        speaker?.setTint(mint)
+        speaker?.setBounds(0,0,dp(20),dp(20))
+        setCompoundDrawables(speaker,null,null,null)
+        compoundDrawablePadding=dp(8)
+    }
+    var revision=0
+    field.addTextChangedListener(object:android.text.TextWatcher{
+        override fun beforeTextChanged(s:CharSequence?,a:Int,b:Int,c:Int){}
+        override fun onTextChanged(s:CharSequence?,a:Int,b:Int,c:Int){}
+        override fun afterTextChanged(s:android.text.Editable?){revision++;bubble.visibility=View.GONE}
+    })
     var start=-1
     var end=-1
     val preview=object:View(this) {
         val dst=RectF()
         val paint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         var scale=1f
+        fun translateSelection(){
+            val query=field.text.toString()
+            if(query.length !in 1..100 || end !in words.indices || scanWorker.isShutdown)return
+            val token=revision
+            val anchor=words[end].bounds
+            scanWorker.execute {
+                val translation=runCatching { Offline.preview(assets,query) }.getOrNull()
+                if(translation.isNullOrBlank())return@execute
+                runOnUiThread {
+                    if(token!=revision || isFinishing || isDestroyed)return@runOnUiThread
+                    bubble.text=translation
+                    bubble.contentDescription="Произнести $query. Перевод: $translation"
+                    bubble.visibility=View.VISIBLE
+                    bubble.post {
+                        if(token==revision){
+                            bubble.x=(dst.left+anchor.left*scale).coerceIn(0f,(width-bubble.width).coerceAtLeast(0).toFloat())
+                            val below=dst.top+anchor.bottom*scale+dp(10)
+                            bubble.y=if(below+bubble.height<=height)below
+                                else (dst.top+anchor.top*scale-bubble.height-dp(10)).coerceAtLeast(0f)
+                        }
+                    }
+                }
+            }
+        }
         override fun onDraw(canvas:Canvas) {
             scale=minOf(width.toFloat()/bitmap.width,height.toFloat()/bitmap.height)
             if(scale<=0)return
@@ -94,6 +140,15 @@ internal fun Activity.showScan(bitmap:Bitmap,result:Text,send:(String,String)->U
             canvas.save()
             canvas.clipPath(Path().apply { addRoundRect(dst,dp(12).toFloat(),dp(12).toFloat(),Path.Direction.CW) })
             canvas.drawBitmap(bitmap,null,dst,paint)
+            paint.style=Paint.Style.STROKE
+            paint.color=mint
+            paint.strokeWidth=dp(3).toFloat()
+            val arm=dp(26).toFloat()
+            for(cx in listOf(dst.left,dst.right))for(cy in listOf(dst.top,dst.bottom)){
+                canvas.drawLine(cx,cy,if(cx==dst.left)cx+arm else cx-arm,cy,paint)
+                canvas.drawLine(cx,cy,cx,if(cy==dst.top)cy+arm else cy-arm,paint)
+            }
+            paint.style=Paint.Style.FILL
             canvas.translate(x,y)
             canvas.scale(scale,scale)
             val stroke=resources.displayMetrics.density/scale
@@ -107,16 +162,16 @@ internal fun Activity.showScan(bitmap:Bitmap,result:Text,send:(String,String)->U
                     paint.color=Color.rgb(12,188,132)
                     canvas.drawRoundRect(r,stroke*3,stroke*3,paint)
                     paint.style=Paint.Style.FILL
-                }else{
-                    paint.color=0x9940c499.toInt()
-                    paint.strokeWidth=stroke
-                    canvas.drawLine(r.left,r.bottom,r.right,r.bottom,paint)
+                    paint.color=mint
+                    if(i==minOf(start,end))canvas.drawCircle(r.left,r.top,4*stroke,paint)
+                    if(i==maxOf(start,end))canvas.drawCircle(r.right,r.bottom,4*stroke,paint)
                 }
             }
             paint.color=Color.WHITE
             canvas.restore()
         }
         override fun onTouchEvent(event:MotionEvent):Boolean {
+            if(event.actionMasked==MotionEvent.ACTION_UP){translateSelection();return true}
             if(event.actionMasked!=MotionEvent.ACTION_DOWN && event.actionMasked!=MotionEvent.ACTION_MOVE)return true
             val x=(event.x-dst.left)/scale
             val y=(event.y-dst.top)/scale
@@ -138,9 +193,11 @@ internal fun Activity.showScan(bitmap:Bitmap,result:Text,send:(String,String)->U
         }
     }
     preview.contentDescription="Снимок с распознанными словами"
-    root.addView(preview,LinearLayout.LayoutParams(-1,0,1f))
+    overlay.addView(preview,-1,-1)
+    overlay.addView(bubble,-2,-2)
+    root.addView(overlay,LinearLayout.LayoutParams(-1,0,1f))
     val modes=LinearLayout(this).apply { gravity=Gravity.CENTER_VERTICAL;setPadding(0,dp(8),0,dp(8)) }
-    modes.addView(label("Выбор",13f),weight())
+    modes.addView(label("Выделить",13f),weight())
     modes.addView(pill("Строка"){
         if(end<0)Toast.makeText(this,"Сначала коснись слова",Toast.LENGTH_SHORT).show()
         else {
@@ -156,6 +213,7 @@ internal fun Activity.showScan(bitmap:Bitmap,result:Text,send:(String,String)->U
         start=0;end=words.lastIndex;field.setText(result.text);preview.invalidate()
     })
     root.addView(modes,-1,-2)
+    field.setCompoundDrawablesWithIntrinsicBounds(null,null,getDrawable(android.R.drawable.ic_menu_edit)?.mutate()?.apply { setTint(mint) },null)
     root.addView(field,-1,-2)
     val actions=LinearLayout(this).apply { setPadding(0,dp(12),0,0) }
     fun submit(kind:String){
@@ -166,7 +224,7 @@ internal fun Activity.showScan(bitmap:Bitmap,result:Text,send:(String,String)->U
     }
     actions.addView(pill("+ Слово",true){ submit("word") },weight())
     actions.addView(Space(this),dp(8),1)
-    actions.addView(pill("+ Пример"){ submit("example") },weight())
+    actions.addView(pill("+ Пример",true){ submit("example") },weight())
     root.addView(actions,-1,-2)
     if(words.isEmpty())field.setText(result.text)
 }

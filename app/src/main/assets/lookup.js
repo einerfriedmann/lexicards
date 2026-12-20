@@ -2,7 +2,11 @@
 (() => {
  const button = $('findWord'), status = $('lookupStatus'), results = $('lookupResults');
  const sheet=$('wordLookup'),tools=$('choiceTools');
- const openSheet=()=>{if(!sheet.open)sheet.showModal();};
+ const openSheet=()=>{
+  if(!sheet.open)sheet.showModal();
+  const content=sheet.querySelector?.('.sheet-content');
+  if(content)content.scrollTop=0;
+ };
  function done(){if(sheet.open)sheet.close();window.refreshFocus?.();}
  let sequence = 0, timer;
  function reset(message = '') {
@@ -39,7 +43,7 @@
  let counter=0;
  try { toggle.checked=localStorage.getItem(key)==='yes'; } catch (_) {}
  const enabled = () => toggle.checked && typeof editing!=='undefined';
- function notify(message){info.textContent=message;if(sheet.open)status.textContent=message;window.refreshFocus?.();}
+ function notify(message){info.textContent=message;if(message && sheet.open)status.textContent=message;window.refreshFocus?.();}
  function translate(phrase,rowId=null,gloss=false){
   if (localOnly() || !enabled() || !window.AndroidBridge?.translateExample || !phrase.trim()) return;
   if (new TextEncoder().encode(phrase).length>500) return notify('Длинный пример оставлен без перевода.');
@@ -145,7 +149,7 @@
    if (!data.translation && !data.ipa && !senses.length)
     return reset('Нет результатов. Проверь интернет или введи начальную форму слова.');
    const multiple=senses.length>1;
-   status.textContent = [data.pack?'FreeDict · '+data.lemma:data.local?'Примеры LexiCards':wiki?'FreeDictionaryAPI.com':'Словарный поиск',data.ipa,
+   status.textContent = data.local && !data.pack ? '' : [data.pack?'FreeDict · '+data.lemma:data.local?'Примеры LexiCards':wiki?'FreeDictionaryAPI.com':'Словарный поиск',data.ipa,
      !data.local && data.translation?'MyMemory · '+data.translation:'',multiple?'Выбери значение по контексту.':''].filter(Boolean).join(' · ');
    const valid=()=>current() && (first===null || first===editorFirstExampleId);
    function fill(fields){
@@ -189,7 +193,7 @@
      if(!ru)translate(phrase);
      if(gloss)translate(meaning,null,true);
      if(ru||pair)$('optionalCardFields').open=true;
-     notify('Основное значение выбрано. Проверь перевод.');
+     notify(data.pack && pairs.length && !pair?'Проверь, подходит ли пример по смыслу.':'');
     }
     if(additional && pairs.length){
      status.textContent='Выбери пример для «'+meaning+'».';
@@ -227,8 +231,7 @@
     if(data.ipa || fields.fExampleRu)$('optionalCardFields').open=true;
     if(fields.fExample && !fields.fExampleRu)translate(fields.fExample);
     if(multiple && !$('fTranslation').value && !$('cardSettings').open)openSheet();
-    notify(!free?'Твой пример сохранён.':fields.fExample?
-      'Пример добавлен. Проверь, подходит ли он по смыслу.':'Примера нет в результатах. Можно добавить свой.');
+    notify(!free?'':!fields.fExample?'Примера нет в словаре. Можно добавить свой.':data.pack?'Проверь, подходит ли пример по смыслу.':'');
    }
    function action(parent,label,callback){
     const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=label;b.onclick=callback;
