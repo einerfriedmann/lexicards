@@ -11,6 +11,7 @@ val releaseKeys = Properties().apply {
 android {
     namespace = "com.lexicards.app"
     compileSdk = 35
+    packaging { jniLibs.useLegacyPackaging = true }
     defaultConfig {
         applicationId = "com.lexicards.app.next"
         minSdk = 26

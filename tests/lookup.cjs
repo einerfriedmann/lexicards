@@ -87,8 +87,8 @@ test('offline miss stays local, paired example survives selecting a translation'
  $('findWord').onclick();
  ctx.offlineDone(calls.at(-1)[2],{lemma:'hold',meanings:['держать'],pairs:[['Hold this bag for me.','Подержи мою сумку.','credit']]});
  const boxes=$('lookupResults').children.filter(x=>x.className==='sense-option');
- boxes[0].children.at(-1).onclick();
- boxes[1].children.at(-1).children[0].onclick();
+ boxes[1].children.at(-1).onclick();
+ boxes[0].children.at(-1).children[0].onclick();
  assert.equal($('fExampleRu').value,'Подержи мою сумку.');
  assert.equal($('fTranslation').value,'держать');
 });

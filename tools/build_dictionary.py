@@ -14,7 +14,7 @@ def fetch(url,name):
     return f
 base='https://download.freedict.org/generated/eng-rus/'
 tei=fetch(base+'eng-rus.tei','eng-rus.tei')
-print('OFFLINE',tei.read_bytes()[:1300],flush=True)
+
 d=collections.defaultdict(list)
 def val(e):return ' '.join(''.join(e.itertext()).split())
 for _,entry in ET.iterparse(tei):
@@ -35,13 +35,22 @@ assert len(d)>10000
 (out/'COPYING.txt').write_bytes(fetch(base+'COPYING','COPYING').read_bytes())
 pairs=collections.defaultdict(list)
 corpus=fetch('https://www.manythings.org/anki/rus-eng.zip','rus-eng.zip')
+lengths=collections.defaultdict(set)
+for key in d:
+    tokens=key.split()
+    if 1<len(tokens)<=5:lengths[tokens[0]].add(len(tokens))
 with zipfile.ZipFile(corpus) as z:
     for line in z.open('rus.txt'):
         parts=line.decode('utf8').strip().split('\t')
         if len(parts)!=3:continue
         en,ru,credit=parts
         if not 5<=len(en.split())<=14 or len(en)>120 or len(ru)>170 or not credit:continue
-        for word in set(re.findall("[a-z]+(?:'[a-z]+)?",en.lower())):
+        tokens=re.findall("[a-z]+(?:'[a-z]+)?",en.lower())
+        candidates=set(tokens)
+        for i,t in enumerate(tokens):
+            for size in lengths.get(t,()):
+                if i+size<=len(tokens):candidates.add(' '.join(tokens[i:i+size]))
+        for word in candidates:
             if word not in d:continue
             rows=pairs[word]
             if len(rows)<3 and all(x[0]!=en for x in rows):rows.append(parts)

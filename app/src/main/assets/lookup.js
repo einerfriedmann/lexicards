@@ -166,11 +166,13 @@
        ($('fTranslation').value===meaning && $('fExample').value===phrase)) return notify('Это значение уже добавлено.');
      const rowId=uid();
      appendExampleEditorRow({id:rowId,meaning,text:phrase,translation:ru},false);
+     if(data.pack)pairTarget=rowId;
      rememberCardDraft();
      if(!ru)translate(phrase,rowId);
      if(gloss)translate(meaning,rowId,true);
-     notify('Значение добавлено ниже. Проверь перевод.');
+     notify(data.pairs?.length?'Выбери пример для «'+meaning+'».':'Значение добавлено ниже. Проверь перевод.');
     }else{
+     if(data.pack)pairTarget=null;
      const values=data.pack?{fTranslation:meaning}:{fTranslation:meaning,fExample:phrase,fExampleRu:ru};
      if(Object.entries(values).some(([k,v])=>$(k).value.trim() && $(k).value!==v)
        && !confirm('Заменить основное значение и его пример? Дополнительные значения сохранятся.'))return;
@@ -210,25 +212,7 @@
     const changed=fill({fTranslation:data.translation,fIpa:data.ipa});
     if(valid())notify(changed?'Заполнил пустые поля.':'Поля уже заполнены.');
    });
-   if(data.pairs?.length){
-    const header=document.createElement('b');header.textContent='Примеры из Tatoeba · выбери по смыслу';results.append(header);
-    for(const [text,translation,credit] of data.pairs){
-     const item=document.createElement('section');item.className='sense-option';
-     for(const [tag,line] of [['b',text],['p',translation],['small',credit]]){
-      const el=document.createElement(tag);el.textContent=line;item.append(el);
-     }
-     action(item,'К основному значению',()=>{
-      if(!valid())return reset();
-      if(!$('fExample').value.trim() && !$('fExampleRu').value.trim()){
-       fill({fExample:text,fExampleRu:translation});$('optionalCardFields').open=true;
-      }else if($('fExample').value!==text && !additionalEditorExamples().some(e=>e.text===text)){
-       appendExampleEditorRow({id:uid(),text,translation});rememberCardDraft();
-      }
-      notify('Пример с переводом добавлен.');
-     });
-     results.append(item);
-    }
-   }
+   let pairTarget=null;
    for(const sense of senses){
     const box=document.createElement('section');box.className='sense-option';
     const title=document.createElement('b');title.textContent=[sense.part,sense.meaning!==sense.definition?sense.meaning:'',sense.definition].filter(Boolean).join(' · ');box.append(title);
@@ -264,6 +248,39 @@
      notify('Пример добавлен к основному значению.');
     });
     box.append(actions);results.append(box);
+   }
+   if(data.pairs?.length){
+    const header=document.createElement('b');header.textContent='Примеры из Tatoeba · выбери по смыслу';results.append(header);
+    for(const [text,translation,credit] of data.pairs){
+     const item=document.createElement('section');item.className='sense-option';
+     for(const [tag,line] of [['b',text],['p',translation],['small',credit]]){
+      const el=document.createElement(tag);el.textContent=line;item.append(el);
+     }
+     action(item,'Добавить пример',()=>{
+      if(!valid())return reset();
+      if(pairTarget){
+       const row=Array.from($('additionalExamples').children).find(el=>el.dataset.exampleId===pairTarget);
+       if(row){
+        const en=row.querySelector('[data-example-text]'),ru=row.querySelector('[data-example-translation]');
+        if(!en.value.trim() && !ru.value.trim()){
+         en.value=text;ru.value=translation;rememberCardDraft();
+         notify('Пример добавлен к значению «'+row.querySelector('[data-meaning]').value+'».');
+         pairTarget=null;
+         return;
+        }
+       }
+       pairTarget=null;
+       return notify('Значение изменилось. Выбери его снова.');
+      }
+      if(!$('fExample').value.trim() && !$('fExampleRu').value.trim()){
+       fill({fExample:text,fExampleRu:translation});$('optionalCardFields').open=true;
+      }else if($('fExample').value!==text && !additionalEditorExamples().some(e=>e.text===text)){
+       appendExampleEditorRow({id:uid(),text,translation});rememberCardDraft();
+      }
+      notify('Пример с переводом добавлен.');
+     });
+     results.append(item);
+    }
    }
   };
   const local=window.offlineEntry?.(word);

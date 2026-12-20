@@ -17,3 +17,7 @@
 .sense-option .actions button{flex:1 1 118px;padding:12px 8px}
 #addMeaning,#addEditorExample{margin-top:10px}
 .extra-example [data-meaning]{margin-bottom:12px;border-color:var(--accent)}
+#localMode{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+#lookupResults .sense-option small{display:block;color:var(--muted);font-size:11px;line-height:1.45;margin:7px 0}
+#lookupResults>.sense-option>button{width:100%;margin-top:8px}
+#lookupResults>b{display:block;margin-top:22px;color:var(--accent)}
