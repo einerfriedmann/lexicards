@@ -18,13 +18,27 @@
   if(window.AndroidBridge?.openCambridge) AndroidBridge.openCambridge(word);
   else window.open('https://dictionary.cambridge.org/dictionary/english-russian/'+encodeURIComponent(word.toLowerCase().replace(/\s+/g,'-')),'_blank','noopener');
  };
+ const offline=$('offlineOnly');
+ const hasPack=!!window.AndroidBridge?.offlineLookup;
+ const localOnly=()=>hasPack && offline.checked;
+ if(window.AndroidBridge?.scanImage)$('scanImage').classList.remove('hidden');
+ if(hasPack){
+  $('localMode').classList.remove('hidden');
+  try{offline.checked=localStorage.getItem('lexi-network')!=='yes';}catch(_){}
+  offline.onchange=()=>{
+   if(!offline.checked && !confirm('Разрешить поиск в FreeDictionaryAPI.com, dictionaryapi.dev и MyMemory? При автозаполнении примеры также отправляются в MyMemory.'))offline.checked=true;
+   try{localStorage.setItem('lexi-network',offline.checked?'no':'yes');}catch(_){}
+   reset();pending.clear();
+   notify(localOnly()?'Поиск и заполнение без сети.':'Сетевой поиск доступен.');
+  };
+ }
  const pending=new Map();
  let counter=0;
  try { toggle.checked=localStorage.getItem(key)==='yes'; } catch (_) {}
  const enabled = () => toggle.checked && typeof editing!=='undefined';
  function notify(message){info.textContent=message;}
  function translate(phrase,rowId=null,gloss=false){
-  if (!enabled() || !window.AndroidBridge?.translateExample || !phrase.trim()) return;
+  if (localOnly() || !enabled() || !window.AndroidBridge?.translateExample || !phrase.trim()) return;
   if (new TextEncoder().encode(phrase).length>500) return notify('Длинный пример оставлен без перевода.');
   const id=++counter, card=editing, first=editorFirstExampleId;
   pending.set(id, {card,first,rowId,phrase,gloss});
@@ -61,7 +75,7 @@
   } catch (_) {}
  }
  toggle.onchange=()=>{
-  if (toggle.checked && !confirm('Автозаполнение для «Поделиться» отправляет слова (до 100 знаков) в FreeDictionaryAPI.com, dictionaryapi.dev и MyMemory, а примеры — в MyMemory. Последние 40 слов с подсказками сохраняются на устройстве. Включить?')) toggle.checked=false;
+  if (toggle.checked && !localOnly() && !confirm('Автозаполнение для «Поделиться» отправляет слова (до 100 знаков) в FreeDictionaryAPI.com, dictionaryapi.dev и MyMemory, а примеры — в MyMemory. Последние 40 слов с подсказками сохраняются на устройстве. Включить?')) toggle.checked=false;
   try {localStorage.setItem(key,toggle.checked?'yes':'no');}catch(_){}
   reset();pending.clear();
   if (!toggle.checked) {try {localStorage.removeItem('lexi-words-cache');}catch(_){}}
@@ -127,7 +141,7 @@
    if (!data.translation && !data.ipa && !senses.length)
     return reset('Нет результатов. Проверь интернет или введи начальную форму слова.');
    const multiple=senses.length>1;
-   status.textContent = [data.local?'Примеры LexiCards':wiki?'FreeDictionaryAPI.com':'Словарный поиск',data.ipa,
+   status.textContent = [data.pack?'FreeDict · '+data.lemma:data.local?'Примеры LexiCards':wiki?'FreeDictionaryAPI.com':'Словарный поиск',data.ipa,
      !data.local && data.translation?'MyMemory · '+data.translation:'',multiple?'Выбери значение по контексту.':''].filter(Boolean).join(' · ');
    const valid=()=>current() && (first===null || first===editorFirstExampleId);
    function fill(fields){
@@ -157,7 +171,7 @@
      if(gloss)translate(meaning,rowId,true);
      notify('Значение добавлено ниже. Проверь перевод.');
     }else{
-     const values={fTranslation:meaning,fExample:phrase,fExampleRu:ru};
+     const values=data.pack?{fTranslation:meaning}:{fTranslation:meaning,fExample:phrase,fExampleRu:ru};
      if(Object.entries(values).some(([k,v])=>$(k).value.trim() && $(k).value!==v)
        && !confirm('Заменить основное значение и его пример? Дополнительные значения сохранятся.'))return;
      for(const [k,v] of Object.entries(values))$(k).value=v;
@@ -168,7 +182,7 @@
      if(ru)$('optionalCardFields').open=true;
      notify('Основное значение выбрано. Проверь перевод.');
     }
-    $('wordLookup').open=false;
+    if(!data.pairs?.length)$('wordLookup').open=false;
    }
    if(enabled() && !data.local && senses.length)cache(word,{...data,senses});
    if(auto && enabled()){
@@ -182,20 +196,39 @@
     fill(fields);
     if(data.ipa || fields.fExampleRu)$('optionalCardFields').open=true;
     if(fields.fExample && !fields.fExampleRu)translate(fields.fExample);
-    if(multiple)$('wordLookup').open=true;
+    if(multiple || data.pairs?.length)$('wordLookup').open=true;
     notify(multiple?'Несколько значений. Выбери подходящий пример.':'Проверь перевод и пример перед сохранением.');
    }
    function action(parent,label,callback){
     const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=label;b.onclick=callback;
     parent.append(b);
    }
-   if(data.local && window.AndroidBridge?.lookupEnglish)
+   if(data.local && !localOnly() && window.AndroidBridge?.lookupEnglish)
     action(results,'Ещё значения из интернета',()=>search(false,true));
    if(wiki)action(results,'Wiktionary · CC BY-SA 4.0 ↗',()=>window.AndroidBridge?.openWiktionary?.(word));
    if(data.translation || data.ipa)action(results,data.translation?'Вставить перевод и IPA':'Вставить IPA',()=>{
     const changed=fill({fTranslation:data.translation,fIpa:data.ipa});
     if(valid())notify(changed?'Заполнил пустые поля.':'Поля уже заполнены.');
    });
+   if(data.pairs?.length){
+    const header=document.createElement('b');header.textContent='Примеры из Tatoeba · выбери по смыслу';results.append(header);
+    for(const [text,translation,credit] of data.pairs){
+     const item=document.createElement('section');item.className='sense-option';
+     for(const [tag,line] of [['b',text],['p',translation],['small',credit]]){
+      const el=document.createElement(tag);el.textContent=line;item.append(el);
+     }
+     action(item,'К основному значению',()=>{
+      if(!valid())return reset();
+      if(!$('fExample').value.trim() && !$('fExampleRu').value.trim()){
+       fill({fExample:text,fExampleRu:translation});$('optionalCardFields').open=true;
+      }else if($('fExample').value!==text && !additionalEditorExamples().some(e=>e.text===text)){
+       appendExampleEditorRow({id:uid(),text,translation});rememberCardDraft();
+      }
+      notify('Пример с переводом добавлен.');
+     });
+     results.append(item);
+    }
+   }
    for(const sense of senses){
     const box=document.createElement('section');box.className='sense-option';
     const title=document.createElement('b');title.textContent=[sense.part,sense.meaning!==sense.definition?sense.meaning:'',sense.definition].filter(Boolean).join(' · ');box.append(title);
@@ -235,6 +268,18 @@
   };
   const local=window.offlineEntry?.(word);
   if(local && !online)return window.lookupDone(id,local);
+  if(hasPack && !online){
+   window.offlineDone=(request,row)=>{
+    if(request!==id || sequence!==id)return;
+    if(!current())return reset();
+    if(row)return window.lookupDone(id,{local:true,pack:true,lemma:row.lemma,pairs:row.pairs,
+      senses:row.meanings.map(meaning=>({meaning,definition:meaning}))});
+    if(localOnly())return reset('В офлайн-словаре не найдено. Попробуй начальную форму или включи сетевой поиск.');
+    search(auto,true);
+   };
+   return AndroidBridge.offlineLookup(word,id);
+  }
+  if(localOnly())return reset();
   if(enabled()){
    const cached=readCache(word);
    if(cached) return window.lookupDone(id,cached);

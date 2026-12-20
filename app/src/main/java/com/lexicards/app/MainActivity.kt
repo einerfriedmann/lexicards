@@ -274,6 +274,20 @@ class MainActivity : ComponentActivity() {
     private val exampleTranslations = Executors.newSingleThreadExecutor()
 
     inner class NativeBridge {
+        @JavascriptInterface fun scanImage() = runOnUiThread {
+            try { startActivity(launchScan(this@MainActivity,true)) }
+            catch (_:Exception){ notice("Не удалось открыть выбор снимка.") }
+        }
+
+        @JavascriptInterface fun offlineLookup(word:String,request:Int) {
+            io.execute {
+                val data = runCatching { Offline.read(assets,word)?.toString() }.getOrNull() ?: "null"
+                runOnUiThread {
+                    if (!isDestroyed && !isFinishing) webView.evaluateJavascript(
+                        "window.offlineDone?.($request,JSON.parse(" + JSONObject.quote(data) + "))",null)
+                }
+            }
+        }
         @JavascriptInterface fun translateExample(phrase: String, request: Int) {
             if (phrase.length > 500 || exampleTranslations.isShutdown) return
             exampleTranslations.execute {

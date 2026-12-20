@@ -3,11 +3,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-function harness() {
+function harness(pack=false) {
  const fields = {}, calls = [];
  function $(id) {
   return fields[id] ||= {
-   value:'',children:[],textContent:'',
+   classList:{remove(){}},value:'',children:[],textContent:'',
    replaceChildren(){this.children=[];},
    append(node){this.children.push(node);},
    addEventListener(type, cb){this[type]=cb;},
@@ -19,6 +19,7 @@ function harness() {
   AndroidBridge:{lookupEnglish(word,id){calls.push([word,id]);return true;}}
  };
  ctx.window=ctx;
+ if(pack)$("offlineOnly").checked=true; if(pack)ctx.AndroidBridge.offlineLookup=(word,id)=>calls.push(['offline',word,id]);
  vm.runInNewContext(fs.readFileSync(__dirname+'/../app/src/main/assets/lookup.js','utf8'),ctx);
  $('fWord').value = ' hold ';
  return {$,calls,ctx};
@@ -75,5 +76,19 @@ test('rank real sentences, discard duplicates, switch examples within the chosen
  box.children.find(x=>x.textContent.startsWith('Другой пример')).onclick();
  box.children.at(-1).children[0].onclick();
  assert.equal($('fExample').value,'Please hold my coat.');
+ assert.equal($('fTranslation').value,'держать');
+});
+test('offline miss stays local, paired example survives selecting a translation',()=>{
+ const {$,calls,ctx}=harness(true);
+ $('findWord').onclick();
+ assert.deepEqual(calls,[['offline','hold',1]]);
+ ctx.offlineDone(1,null);
+ assert.equal(calls.length,1);
+ $('findWord').onclick();
+ ctx.offlineDone(calls.at(-1)[2],{lemma:'hold',meanings:['держать'],pairs:[['Hold this bag for me.','Подержи мою сумку.','credit']]});
+ const boxes=$('lookupResults').children.filter(x=>x.className==='sense-option');
+ boxes[0].children.at(-1).onclick();
+ boxes[1].children.at(-1).children[0].onclick();
+ assert.equal($('fExampleRu').value,'Подержи мою сумку.');
  assert.equal($('fTranslation').value,'держать');
 });
