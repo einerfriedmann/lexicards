@@ -25,11 +25,18 @@ private fun shortcut(context: Context, pick: Boolean) = PendingIntent.getActivit
 )
 
 class ScanTile : TileService() {
-    @Suppress("DEPRECATION")
     override fun onClick() {
         if (isLocked) return
         if (Build.VERSION.SDK_INT >= 34) startActivityAndCollapse(shortcut(this, false))
-        else startActivityAndCollapse(launchScan(this))
+        else collapseLegacy()
+    }
+
+    // The PendingIntent overload does not exist until API 34.
+    @android.annotation.SuppressLint("StartActivityAndCollapseDeprecated")
+    @Suppress("DEPRECATION")
+    private fun collapseLegacy() {
+        check(Build.VERSION.SDK_INT < 34)
+        startActivityAndCollapse(launchScan(this))
     }
 }
 
