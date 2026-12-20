@@ -22,7 +22,7 @@
         <activity android:name=".ScanActivity" android:exported="false" android:excludeFromRecents="true"
             android:taskAffinity="${applicationId}.scan" android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:configChanges="orientation|screenSize|keyboardHidden"/>
-        <activity android:name=".ImportActivity" android:exported="true" android:label="LexiCards · Скан текста"
+        <activity android:name=".ImportActivity" android:configChanges="orientation|screenSize|keyboardHidden" android:exported="true" android:label="LexiCards · Скан текста"
             android:theme="@android:style/Theme.Material.Light.NoActionBar">
             <intent-filter>
                 <action android:name="android.intent.action.SEND"/>
