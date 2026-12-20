@@ -14,7 +14,7 @@ function harness(pack=false) {
    dispatchEvent(){}
   };
  }
- const ctx = { $, editing:null, document:{createElement:()=>({children:[],append(x){this.children.push(x);}})}, Event, setTimeout, clearTimeout,
+ const ctx = { $, editorFirstExampleId:"primary", editing:null, document:{createElement:()=>({children:[],append(x){this.children.push(x);}})}, Event, setTimeout, clearTimeout,
   rememberCardDraft(){calls.push('save');},
   AndroidBridge:{lookupEnglish(word,id){calls.push([word,id]);return true;}}
  };
@@ -91,4 +91,40 @@ test('offline miss stays local, paired example survives selecting a translation'
  boxes[0].children.at(-1).children[0].onclick();
  assert.equal($('fExampleRu').value,'Подержи мою сумку.');
  assert.equal($('fTranslation').value,'держать');
+});
+
+test('offline autofill chooses a bilingual pair even with several meanings',()=>{
+ const {$,calls,ctx}=harness(true);
+ $('autoFill').checked=true;
+ ctx.onCardShare('word','hold');
+ ctx.offlineDone(calls.at(-1)[2],{lemma:'hold',meanings:['держать','проводить'],
+  pairs:[['Hold this.','Подержи это.','credit'],['We will hold a meeting.','Мы будем проводить собрание.','credit']]});
+ assert.equal($('fExample').value,'We will hold a meeting.');
+ assert.equal($('fExampleRu').value,'Мы будем проводить собрание.');
+ assert.equal($('fTranslation').value,'проводить');
+ assert.ok($('optionalCardFields').open);
+ assert.ok(calls.includes('save'));
+});
+
+test('offline autofill leaves either half of a handwritten example alone',()=>{
+ for(const key of ['fExample','fExampleRu']){
+  const {$,calls,ctx}=harness(true);
+  $('autoFill').checked=true;
+  $('findWord').onclick();
+  $(key).value='mine';
+  ctx.offlineDone(calls.at(-1)[2],{lemma:'hold',meanings:['держать'],pairs:[['Hold this.','Держи.','credit']]});
+  assert.equal($('fExample').value+$('fExampleRu').value,'mine');
+ }
+});
+
+test('ambiguous translations still get an example, missing pairs stay empty',()=>{
+ for(const pairs of [[],[['Hold this.','Держи.','credit']]]){
+  const {$,calls,ctx}=harness(true);
+  $('autoFill').checked=true;
+  ctx.onCardShare('word','hold');
+  ctx.offlineDone(calls.at(-1)[2],{lemma:'hold',meanings:['держать','вмещать'],pairs});
+  assert.equal($('fExample').value,pairs.length?'Hold this.':'');
+  assert.equal($('fExampleRu').value,pairs.length?'Держи.':'');
+  assert.equal($('fTranslation').value,'');
+ }
 });

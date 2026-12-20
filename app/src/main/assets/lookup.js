@@ -89,7 +89,7 @@
   else search(true);
  };
  window.resetWordLookup=()=>{reset();pending.clear();notify(enabled()?'Автозаполнение включено.':'По желанию · перевод, IPA и пример после «Поделиться».');};
- button.onclick=()=>search(false);
+ button.onclick=()=>search(enabled());
  function search(auto,online=false) {
   reset();
   const word = $('fWord').value.trim(), id = sequence, card = editing;
@@ -173,33 +173,55 @@
      notify(data.pairs?.length?'Выбери пример для «'+meaning+'».':'Значение добавлено ниже. Проверь перевод.');
     }else{
      if(data.pack)pairTarget=null;
-     const values=data.pack?{fTranslation:meaning}:{fTranslation:meaning,fExample:phrase,fExampleRu:ru};
+     const pair=data.pack && (untouched() || (!$('fExample').value.trim() && !$('fExampleRu').value.trim()))
+       ? matchPair(meaning) : null;
+     const values=data.pack?{fTranslation:meaning,...(pair?{fExample:pair[0],fExampleRu:pair[1]}:{})}:{fTranslation:meaning,fExample:phrase,fExampleRu:ru};
      if(Object.entries(values).some(([k,v])=>$(k).value.trim() && $(k).value!==v)
        && !confirm('Заменить основное значение и его пример? Дополнительные значения сохранятся.'))return;
+     if(pair)suggested=pair;
      for(const [k,v] of Object.entries(values))$(k).value=v;
      if(!$('fIpa').value.trim() && data.ipa)$('fIpa').value=data.ipa;
      rememberCardDraft();
      if(!ru)translate(phrase);
      if(gloss)translate(meaning,null,true);
-     if(ru)$('optionalCardFields').open=true;
+     if(ru||pair)$('optionalCardFields').open=true;
      notify('Основное значение выбрано. Проверь перевод.');
     }
     if(!data.pairs?.length)$('wordLookup').open=false;
    }
    if(enabled() && !data.local && senses.length)cache(word,{...data,senses});
+   // FreeDict meanings and Tatoeba pairs have no common sense ID.
+   // Prefer exact Russian word matches; leave ambiguity visible to the learner.
+   const tokens=x=>x.toLowerCase().replace(/ё/g,'е').replace(/\u0301/g,'').match(/[а-я]+/g)||[];
+   const pairs=(data.pairs||[]).filter(([en,ru])=>en?.trim() && ru?.trim());
+   function matchPair(meaning){
+    const words=tokens(meaning).filter(x=>x.length>=4);
+    return pairs.find(([,ru])=>tokens(ru).some(x=>words.includes(x)));
+   }
+   let suggested=null;
+   const untouched=()=>suggested && $('fExample').value===suggested[0] && $('fExampleRu').value===suggested[1];
    if(auto && enabled()){
-    const sense=senses[0];
+    const existing=$('fTranslation').value.trim();
+    const matches=senses.filter(x=>matchPair(x.meaning||''));
+    const sense=senses.find(x=>existing && x.meaning===existing) || matches[0] ||
+      senses.find(x=>x.example) || senses[0];
     const fields={fIpa:data.ipa};
     const free=!$('fExample').value.trim() && !$('fExampleRu').value.trim();
-    if(!multiple){
+    if(!multiple || (data.pack ? matches.length===1 : sense?.example && sense.meaning)){
      fields.fTranslation=sense?.meaning||data.translation||sense?.definition;
-     if(free){fields.fExample=sense?.example;fields.fExampleRu=sense?.ru;}
+    }
+    if(free){
+     const pair=matchPair(existing||sense?.meaning||'') || pairs[0];
+     fields.fExample=pair?.[0]||sense?.example;
+     fields.fExampleRu=pair?.[1]||sense?.ru;
+     if(pair)suggested=pair;
     }
     fill(fields);
     if(data.ipa || fields.fExampleRu)$('optionalCardFields').open=true;
     if(fields.fExample && !fields.fExampleRu)translate(fields.fExample);
-    if(multiple || data.pairs?.length)$('wordLookup').open=true;
-    notify(multiple?'Несколько значений. Выбери подходящий пример.':'Проверь перевод и пример перед сохранением.');
+    if(multiple || pairs.length)$('wordLookup').open=true;
+    notify(!free?'Твой пример сохранён.':fields.fExample?
+      'Пример добавлен. Проверь, подходит ли он по смыслу.':'Примера нет в результатах. Можно добавить свой.');
    }
    function action(parent,label,callback){
     const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=label;b.onclick=callback;
@@ -272,7 +294,10 @@
        pairTarget=null;
        return notify('Значение изменилось. Выбери его снова.');
       }
-      if(!$('fExample').value.trim() && !$('fExampleRu').value.trim()){
+      if(untouched()){
+       $('fExample').value=text;$('fExampleRu').value=translation;
+       suggested=null;rememberCardDraft();
+      }else if(!$('fExample').value.trim() && !$('fExampleRu').value.trim()){
        fill({fExample:text,fExampleRu:translation});$('optionalCardFields').open=true;
       }else if($('fExample').value!==text && !additionalEditorExamples().some(e=>e.text===text)){
        appendExampleEditorRow({id:uid(),text,translation});rememberCardDraft();
