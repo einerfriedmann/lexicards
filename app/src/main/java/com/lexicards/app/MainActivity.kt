@@ -274,6 +274,10 @@ class MainActivity : ComponentActivity() {
     private val exampleTranslations = Executors.newSingleThreadExecutor()
 
     inner class NativeBridge {
+        @JavascriptInterface fun floatingScan() = runOnUiThread {
+            startActivity(launchScan(this@MainActivity))
+        }
+
         @JavascriptInterface fun scanImage() = runOnUiThread {
             try { startActivity(launchScan(this@MainActivity,true)) }
             catch (_:Exception){ notice("Не удалось открыть выбор снимка.") }

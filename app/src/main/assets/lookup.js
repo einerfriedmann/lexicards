@@ -45,6 +45,7 @@
  const hasPack=!!window.AndroidBridge?.offlineLookup;
  const localOnly=()=>hasPack && offline.checked;
  if(window.AndroidBridge?.scanImage)$('scanImage').classList.remove('hidden');
+ if(window.AndroidBridge?.floatingScan)$('floatScan').classList.remove('hidden');
  if(hasPack){
   $('localMode').classList.remove('hidden');
   try{offline.checked=localStorage.getItem('lexi-network')!=='yes';}catch(_){}

@@ -7,6 +7,7 @@ import android.graphics.*
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.*
+import android.provider.Settings
 import android.service.quicksettings.TileService
 import android.view.WindowManager
 import android.widget.*
@@ -115,7 +116,7 @@ open class ImportActivity : Activity() {
 
                 if (!isFinishing && !isDestroyed) {
                     if (result.isSuccessful && result.result.text.isNotBlank()) showScan(bitmap, result.result) { text, field -> deliver(text, field) }
-                    else fail()
+                    else fail("Текст не найден. Приложение может защищать видео от снимков.")
                 }
             }
     }
@@ -138,22 +139,55 @@ class ScanActivity : ImportActivity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         if (state != null) return finish()
-        if (intent.getBooleanExtra("pick", false)) {
-            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*")
-                .addCategory(Intent.CATEGORY_OPENABLE), 1)
-        } else {
+        when {
+            intent.action == "floating.frame" -> recognize(FrameService.takeFrame())
+            intent.getBooleanExtra("pick", false) ->
+                startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*")
+                    .addCategory(Intent.CATEGORY_OPENABLE), 1)
+            FrameService.active -> {
+                stopService(Intent(this, FrameService::class.java))
+                Toast.makeText(this, "Плавающий сканер выключен", Toast.LENGTH_SHORT).show()
+                finish()
+            }
+            else -> AlertDialog.Builder(this)
+                .setTitle("Плавающий сканер")
+                .setMessage("Разреши показ поверх приложений и доступ к экрану до остановки. Касание — один снимок для распознавания на устройстве. Перетащи кнопку в удобное место. Чтобы выключить, удерживай её или снова нажми плитку.")
+                .setPositiveButton("Включить") { _, _ -> enableFloating() }
+                .setNeutralButton("Разовый снимок") { _, _ -> consent() }
+                .setNegativeButton("Отмена") { _, _ -> finish() }
+                .setOnCancelListener { finish() }.show()
+        }
+    }
+
+    private var floating = false
+    private fun enableFloating() {
+        floating = true
+        if (Settings.canDrawOverlays(this)) return consent()
+        try {
+            startActivityForResult(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:$packageName")), 3)
+        } catch (_: Exception) { fail("Включи «Поверх других приложений» для LexiCards в настройках.") }
+    }
+
+    private fun consent() {
+        try {
             startActivityForResult(getSystemService(MediaProjectionManager::class.java)!!
                 .createScreenCaptureIntent(), 2)
-        }
+        } catch (_: Exception) { fail("Захват экрана недоступен.") }
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 3) {
+            if (Settings.canDrawOverlays(this)) consent() else finish()
+            return
+        }
         if (resultCode != RESULT_OK || data == null) return finish()
         if (requestCode == 1) return loadImage(data.data)
-        waiting = WeakReference(this)
+        if (!floating) waiting = WeakReference(this)
         try {
-            startForegroundService(Intent(this, FrameService::class.java).putExtra("consent", data))
+            startForegroundService(Intent(this, FrameService::class.java).putExtra("consent", data).putExtra("floating", floating))
+            if (floating) finish()
         } catch (_: Exception) { fail("Захват недоступен. Выбери «Из снимка».") }
     }
 
