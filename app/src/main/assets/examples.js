@@ -9,12 +9,14 @@ function cardExamples(card) {
   if(!item||typeof item!=='object'||Array.isArray(item))throw new Error('Повреждён пример в карточке.');
   const id=text(item.id||'example-'+index,200),phrase=text(item.text),translation=text(item.translation);
   if(ids.has(id))throw new Error('В карточке повторяются идентификаторы примеров.');
-  ids.add(id);return {id,text:phrase,translation};
- }).filter(item=>item.text.trim()||item.translation.trim());
+  ids.add(id);
+  const meaning=text(item.meaning).trim();
+  return {id,text:phrase,translation,...(meaning?{meaning}:{})};
+ }).filter(item=>item.meaning||item.text.trim()||item.translation.trim());
 }
 let editorFirstExampleId='example-0',editorExamplesBase=[];
 function additionalEditorExamples() {
- return Array.from($('additionalExamples').children,row=>({id:row.dataset.exampleId,text:row.querySelector('[data-example-text]').value,translation:row.querySelector('[data-example-translation]').value}));
+ return Array.from($('additionalExamples').children,row=>({id:row.dataset.exampleId,meaning:row.querySelector('[data-meaning]').value,text:row.querySelector('[data-example-text]').value,translation:row.querySelector('[data-example-translation]').value}));
 }
 function editorExamples() {
  return cardExamples({examples:[{id:editorFirstExampleId,text:$('fExample').value,translation:$('fExampleRu').value},...additionalEditorExamples()]});
@@ -31,11 +33,17 @@ function appendExampleEditorRow(item={id:uid(),text:'',translation:''},focus=tru
  const phrase=document.createElement('textarea');phrase.id=phraseId;phrase.dataset.exampleText='';phrase.maxLength=20000;phrase.placeholder='Твой пример с этим словом';phrase.value=item.text||'';
  const noteLabel=document.createElement('label');noteLabel.htmlFor=noteId;noteLabel.textContent='Перевод — необязательно';
  const note=document.createElement('textarea');note.id=noteId;note.dataset.exampleTranslation='';note.maxLength=20000;note.value=item.translation||'';note.rows=2;
- row.append(heading,label,phrase,noteLabel,note);$('additionalExamples').appendChild(row);renumberExampleEditor();
- if(focus){rememberCardDraft();phrase.focus();}
+ const sense=document.createElement('input');sense.id='meaning-'+uid();sense.dataset.meaning='';sense.maxLength=20000;
+ sense.value=item.meaning||'';sense.placeholder='Оставь пустым для основного значения';
+ const senseLabel=document.createElement('label');senseLabel.htmlFor=sense.id;senseLabel.textContent='Значение в этом примере';
+ sense.addEventListener('input',renumberExampleEditor);
+ const badge=document.createElement('div');badge.className='pos-tag';badge.hidden=true;
+ row.append(heading,senseLabel,sense,label,badge,phrase,noteLabel,note);$('additionalExamples').appendChild(row);renumberExampleEditor();
+ if(focus){rememberCardDraft();(item.focusMeaning?sense:phrase).focus();}
+ return row;
 }
 function renumberExampleEditor() {
- Array.from($('additionalExamples').children).forEach((row,i)=>{row.querySelector('b').textContent='Пример '+(i+2);row.querySelector('button').setAttribute('aria-label','Удалить пример '+(i+2));});
+ Array.from($('additionalExamples').children).forEach((row,i)=>{row.querySelector('b').textContent=(row.querySelector('[data-meaning]').value.trim()?'Значение ':'Пример ')+(i+2);row.querySelector('button').setAttribute('aria-label','Удалить пример '+(i+2));});
 }
 function restoreExampleEditorFields(fields) {
  editorFirstExampleId=fields.firstExampleId||'example-0';
@@ -48,12 +56,20 @@ function mergeExampleEdits(base,edited,latest) {
 }
 const exampleViews={review:{cardId:null,index:0},deck:{cardId:null,index:0}};
 function exampleCard(scope) { const id=scope==='review'?current?.id:deckCurrent?.id;return db.cards.find(c=>c.id===id); }
+function studyExamples(card){
+ const items=cardExamples(card);
+ // Keep the main meaning visible even if it has no example.
+ if(items[0]?.meaning) items.unshift({text:'',translation:''});
+ return items;
+}
 function renderExamples(scope,card,index) {
- const view=exampleViews[scope],items=cardExamples(card);
+ const view=exampleViews[scope],items=studyExamples(card);
  if(view.cardId!==card.id){view.cardId=card.id;view.index=0;}
  if(index!==undefined)view.index=index;
  view.index=Math.max(0,Math.min(view.index,items.length-1));
  const item=items[view.index],review=scope==='review';
+ $(review?'backTranslation':'deckTranslation').textContent=item?.meaning||card.translation;
+ window.showPart?.($(scope+'Part'),card.word,item?.text,null,item?.meaning||card.translation);
  $(review?'backExample':'deckExample').textContent=item?.text||'Пример пока не добавлен.';
  $(review?'backNote':'deckExampleRu').textContent=item?.translation||'';
  $(review?'reviewSpeakExample':'speakExampleBtn').classList.toggle('hidden',!item?.text.trim());
@@ -69,7 +85,7 @@ function changeExample(scope,direction) {
 }
 function speakSelectedExample(scope) {
  const card=exampleCard(scope);if(!card)return;
- const item=cardExamples(card)[exampleViews[scope].index];if(item?.text.trim())speakFallback(item.text,scope==='review'?'us':$('ygAccent').value);
+ const item=studyExamples(card)[exampleViews[scope].index];if(item?.text.trim())speakFallback(item.text,scope==='review'?'us':$('ygAccent').value);
 }
 function initializeExamples() {
  for(const scope of ['review','deck']){
@@ -96,18 +112,22 @@ function initializeExamples() {
 }
 const EXAMPLE_DRAFT_PREFIX='lexicards-example-draft-v1:';
 let exampleComposer=null;
-// Complete the saved answer explicitly; WebView close events are only a fallback.
-function finishExampleComposer(context=exampleComposer) {
+// Only a successful write can run the pending navigation callback.
+function closeExampleWindow(context) {
  if(!context||context!==exampleComposer)return false;
  exampleComposer=null;
- const advance=context.advance;context.advance=null;
  if($('exampleComposer').open)$('exampleComposer').close();
- if(advance)advance();
- renderExampleDraftResume();return true;
+ return true;
 }
 function dismissExampleComposer() {
- if(exampleComposer?.saving)return false;
- return finishExampleComposer();
+ const context=exampleComposer;
+ if(!context||context.saving)return false;
+ const resume=context.resume;
+ context.advance=null;
+ if(!closeExampleWindow(context))return false;
+ if(resume)resume();
+ renderExampleDraftResume();
+ return true;
 }
 function readExampleDraft(cardId) {
  try{const value=JSON.parse(localStorage.getItem(EXAMPLE_DRAFT_PREFIX+cardId)||'null');return value&&typeof value.id==='string'&&typeof value.text==='string'&&typeof value.translation==='string'?value:null;}catch{return null;}
@@ -121,14 +141,15 @@ function renderExampleDraftResume() {
  $('resumeExamplePanel').classList.toggle('hidden',!latest);
  if(latest){$('resumeExampleLabel').textContent=latest.word;$('resumeExampleButton').onclick=()=>openExampleComposer(latest.cardId);}
 }
-function openExampleComposer(cardId,advance=null) {
+function openExampleComposer(cardId,advance=null,resume=null) {
  if(exampleComposer||!db.cards.some(c=>c.id===cardId))return false;
  const card=db.cards.find(c=>c.id===cardId),draft=readExampleDraft(cardId);
- exampleComposer={cardId,id:draft?.id||uid(),advance};
+ exampleComposer={cardId,id:draft?.id||uid(),advance,resume};
  $('exampleComposerTitle').textContent='Своя фраза для «'+card.word+'»';
- $('exampleComposerHint').textContent=advance?'Ответ сохранён. Добавь пример для закрепления или переходи дальше.':'Добавь ещё одну фразу с этим словом.';
+ $('exampleComposerHint').textContent=advance?'Сохрани пример или нажми «Дальше без примера», чтобы подтвердить «Не знаю».':'Добавь ещё одну фразу с этим словом.';
  $('newExampleText').value=draft?.text||'';$('newExampleTranslation').value=draft?.translation||'';
  $('exampleComposerError').textContent='';$('exampleDraftStatus').textContent=draft?'Черновик восстановлен.':'';
+ $('stayOnCard').hidden=!advance;
  $('exampleComposerSkip').textContent=advance?'Дальше без примера':'Закрыть';
  stopSpeech();$('exampleComposer').showModal();$('newExampleText').focus();return true;
 }
@@ -143,26 +164,38 @@ function rememberExampleDraft() {
   $('exampleDraftStatus').textContent='Черновик сохранён на устройстве.';$('exampleComposerError').textContent='';
  }catch(e){$('exampleComposerError').textContent='Черновик не сохранён: '+e.message;}
 }
-async function saveStudyExample() {
+function skipStudyExample() {
+ if(!exampleComposer?.advance)return dismissExampleComposer();
+ return saveStudyExample(true);
+}
+async function saveStudyExample(skip=false) {
  if(!exampleComposer||exampleComposer.saving||actionBusy)return;
  const context=exampleComposer,phrase=$('newExampleText').value.trim(),translation=$('newExampleTranslation').value.trim();
- if(!phrase){$('exampleComposerError').textContent='Напиши фразу с этим словом.';$('newExampleText').focus();return;}
+ if(!skip&&!phrase){$('exampleComposerError').textContent='Напиши фразу с этим словом.';$('newExampleText').focus();return;}
  context.saving=true;
  const success=await perform(async()=>{
   await mutateState(next=>{
    const card=next.cards.find(c=>c.id===context.cardId);if(!card)throw new Error('Карточка уже удалена.');
+   if(context.advance)recordAnswer(next,card,false);
+   if(skip)return;
    const items=cardExamples(card);if(!items.some(e=>e.id===context.id))items.push({id:context.id,text:phrase,translation});card.examples=items;
   });
  },{onError:e=>{$('exampleComposerError').textContent='Пример не сохранён: '+e.message;}});
  context.saving=false;
  if(!success){if(exampleComposer===context&&!$('exampleComposer').open)$('exampleComposer').showModal();return;}
+ const advancing=!!context.advance;
+ if(!closeExampleWindow(context))return;
+ if(advancing)context.advance();
+ renderExampleDraftResume();
+ if(skip)return;
  try{localStorage.removeItem(EXAMPLE_DRAFT_PREFIX+context.cardId);}catch{/* Stable example IDs prevent duplicate saves if draft cleanup fails. */}
  const card=db.cards.find(c=>c.id===context.cardId);
- for(const scope of ['review','deck'])if(exampleCard(scope)?.id===card.id)renderExamples(scope,card,card.examples.length-1);
- finishExampleComposer(context);showToast('Пример добавлен');
+ if(!advancing&&card)for(const scope of ['review','deck'])if(exampleCard(scope)?.id===card.id)renderExamples(scope,card,studyExamples(card).length-1);
+ showToast('Пример добавлен');
 }
 
 function clearExampleDrafts() {
  try{const keys=[];for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(key.startsWith(EXAMPLE_DRAFT_PREFIX))keys.push(key);}for(const key of keys)localStorage.removeItem(key);}catch{showToast('Не удалось очистить черновики примеров');}
  renderExampleDraftResume();
 }
+

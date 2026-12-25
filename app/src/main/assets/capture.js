@@ -18,13 +18,14 @@ function formFields() {
  return fields;
 }
 function hasDraftText(fields) {
- return Object.keys(CARD_FIELDS).some(key => key !== 'deck' && String(fields[key] || '').trim())||(fields.additionalExamples||[]).some(e=>e.text.trim()||e.translation.trim());
+ return Object.keys(CARD_FIELDS).some(key => key !== 'deck' && String(fields[key] || '').trim())||(fields.additionalExamples||[]).some(e=>e.meaning?.trim()||e.text.trim()||e.translation.trim());
 }
 function writeCaptureEnvelope(state) {
  localStorage.setItem(CAPTURE_KEY,JSON.stringify(state));
  updateDraftResume(state);
 }
 function draftStatus(message,failed = false) {
+ $('draftStatus').classList.toggle('sr-only',!failed);
  $('draftStatus').textContent = message;
  $('draftStatus').style.color = failed ? 'var(--red)' : '';
 }
@@ -33,7 +34,7 @@ function rememberCardDraft() {
   const state = captureEnvelope(), fields = formFields();
   state.draft = hasDraftText(fields) || editing ? {editing,fields} : null;
   writeCaptureEnvelope(state);
-  draftStatus(state.draft ? 'Черновик сохранён. Можно вернуться в другое приложение и отправить пример через «Поделиться».' : '');
+  draftStatus(state.draft ? 'Черновик сохранён' : '');
   return true;
  } catch (e) { draftStatus('Черновик не сохранён: ' + e.message,true); return false; }
 }
@@ -112,28 +113,40 @@ function receiveSharedTextFromNative() {
   const fields = formFields();
   $('sharedTextContext').textContent = fields.word ? 'В карточку: ' + fields.word : 'В черновик новой карточки';
   $('sharedTextError').textContent = '';
+  if (payload.field === 'word' || payload.field === 'example') {
+   applySharedText(payload.field);
+   // Only a declined replacement or storage failure needs an explicit choice.
+   if (!pendingSharedRequest) return;
+  }
   $('sharedTextDialog').showModal();
  } catch (e) { alert('Не удалось принять текст: ' + e.message); }
 }
 function finishSharedRequest() {
  const id = pendingSharedRequest.id;
- $('sharedTextDialog').close(); pendingSharedRequest = null;
+ if ($('sharedTextDialog').open) $('sharedTextDialog').close();
+ pendingSharedRequest = null;
  retrySharedText(acknowledgeSharedRequest(id) ? 0 : 1000);
 }
 function applySharedText(field) {
  if (!pendingSharedRequest || !['word','example'].includes(field)) return;
  const fields = formFields(), value = pendingSharedRequest.text;
- if (field==='word' && fields[field] && fields[field] !== value && !confirm('Поле «' + (field === 'word' ? 'Слово' : 'Пример') + '» уже заполнено. Заменить его полученным текстом?')) return;
+ if (field==='word' && fields.word && fields.word !== value &&
+     !confirm('Заменить «' + fields.word + '» на «' + value + '» в текущем черновике?')) {
+  if (pendingSharedRequest.field === 'word') dismissSharedText();
+  return;
+ }
  try {
   const state = captureEnvelope();
-  if(field==='example'&&(fields.example.trim()||fields.exampleRu.trim()))fields.additionalExamples.push({id:uid(),text:value,translation:''});else fields[field]=value;
+  const append = field==='example' && !!(fields.example.trim()||fields.exampleRu.trim());
+  if(append)fields.additionalExamples.push({id:uid(),text:value,translation:''});else fields[field]=value;
   state.draft = {editing,fields};
   state.receivedShares = [...state.receivedShares,pendingSharedRequest.id].slice(-64);
   // Save first; a failed write leaves the old form and native inbox untouched.
   writeCaptureEnvelope(state);
   if(field==='example'){ $('fExample').value=fields.example;renderAdditionalExamples(fields.additionalExamples); }else $(CARD_FIELDS[field]).value=value;
   finishSharedRequest(); show('add');
-  draftStatus('Текст добавлен в черновик. Дополни карточку и нажми «Сохранить карточку».');
+  window.onCardShare?.(field, value, append ? fields.additionalExamples[fields.additionalExamples.length-1].id : null);
+  draftStatus('Текст добавлен в черновик.');
   if(field==='example'&&fields.additionalExamples.length)$('additionalExamples').lastElementChild.querySelector('textarea').focus();else $(CARD_FIELDS[field]).focus();
  } catch (e) { $('sharedTextError').textContent = 'Текст не добавлен: ' + e.message + '. Повтори попытку.'; }
 }
@@ -145,3 +158,4 @@ function dismissSharedText() {
   writeCaptureEnvelope(state); finishSharedRequest();
  } catch (e) { $('sharedTextError').textContent = 'Не удалось закрыть: ' + e.message; }
 }
+

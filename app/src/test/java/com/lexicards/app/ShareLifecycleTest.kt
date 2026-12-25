@@ -42,6 +42,12 @@ class ShareLifecycleTest {
             assertEquals("null", c.get().NativeBridge().peekSharedText())
         } finally { c.pause().stop().destroy() }
     }
+    @Test fun shareFieldSurvivesNativeInboxWrite() {
+        val c = launch(shared("Try again.").putExtra(ShareTarget.EXTRA_FIELD, "example"))
+        try { assertEquals("example", awaitText(c.get()).getString("field")) }
+        finally { c.pause().stop().destroy() }
+    }
+
     @Test fun warmActivityReceivesSuccessiveWordAndExampleInOrder() {
         val c = launch(Intent(Intent.ACTION_MAIN))
         try {
@@ -75,3 +81,4 @@ class ShareLifecycleTest {
         } finally { c.pause().stop().destroy() }
     }
 }
+

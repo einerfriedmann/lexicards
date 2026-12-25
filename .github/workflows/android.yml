@@ -22,8 +22,10 @@ jobs:
           log-accepted-android-sdk-licenses: false
       - name: Install SDK
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Assemble stable APK before test dependency resolution
+        run: ./gradlew --no-daemon :app:assembleStable
       - name: Test and assemble
-        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease :app:assembleStable
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -31,7 +33,14 @@ jobs:
           path: |
             app/build/outputs/apk/debug/*.apk
             app/build/outputs/apk/release/*.apk
+            app/build/outputs/apk/stable/*.apk
             app/build/reports/
+      - name: Fetch open-source Android apksig for offline release verification
+        run: curl --fail --retry 3 https://dl.google.com/dl/android/maven2/com/android/tools/build/apksig/8.7.3/apksig-8.7.3.jar -o apksig-8.7.3.jar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: offline-apksig
+          path: apksig-8.7.3.jar
   interface:
     runs-on: ubuntu-24.04
     steps:
@@ -47,3 +56,4 @@ jobs:
         with:
           name: interface-reports-and-screenshots
           path: test-results/
+
