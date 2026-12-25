@@ -123,6 +123,7 @@ function finishExampleComposer(context=exampleComposer) {
 }
 function dismissExampleComposer() {
  if(exampleComposer?.saving)return false;
+ if(exampleComposer)exampleComposer.advance=null;
  return finishExampleComposer();
 }
 function readExampleDraft(cardId) {
@@ -142,7 +143,7 @@ function openExampleComposer(cardId,advance=null) {
  const card=db.cards.find(c=>c.id===cardId),draft=readExampleDraft(cardId);
  exampleComposer={cardId,id:draft?.id||uid(),advance};
  $('exampleComposerTitle').textContent='Своя фраза для «'+card.word+'»';
- $('exampleComposerHint').textContent=advance?'Ответ сохранён. Добавь пример для закрепления или переходи дальше.':'Добавь ещё одну фразу с этим словом.';
+ $('exampleComposerHint').textContent=advance?'Сохрани пример или нажми «Дальше без примера», чтобы подтвердить «Не знаю».':'Добавь ещё одну фразу с этим словом.';
  $('newExampleText').value=draft?.text||'';$('newExampleTranslation').value=draft?.translation||'';
  $('exampleComposerError').textContent='';$('exampleDraftStatus').textContent=draft?'Черновик восстановлен.':'';
  $('exampleComposerSkip').textContent=advance?'Дальше без примера':'Закрыть';
@@ -159,23 +160,32 @@ function rememberExampleDraft() {
   $('exampleDraftStatus').textContent='Черновик сохранён на устройстве.';$('exampleComposerError').textContent='';
  }catch(e){$('exampleComposerError').textContent='Черновик не сохранён: '+e.message;}
 }
-async function saveStudyExample() {
+function skipStudyExample() {
+ if(!exampleComposer?.advance)return dismissExampleComposer();
+ return saveStudyExample(true);
+}
+async function saveStudyExample(skip=false) {
  if(!exampleComposer||exampleComposer.saving||actionBusy)return;
  const context=exampleComposer,phrase=$('newExampleText').value.trim(),translation=$('newExampleTranslation').value.trim();
- if(!phrase){$('exampleComposerError').textContent='Напиши фразу с этим словом.';$('newExampleText').focus();return;}
+ if(!skip&&!phrase){$('exampleComposerError').textContent='Напиши фразу с этим словом.';$('newExampleText').focus();return;}
  context.saving=true;
  const success=await perform(async()=>{
   await mutateState(next=>{
    const card=next.cards.find(c=>c.id===context.cardId);if(!card)throw new Error('Карточка уже удалена.');
+   if(context.advance)recordAnswer(next,card,false);
+   if(skip)return;
    const items=cardExamples(card);if(!items.some(e=>e.id===context.id))items.push({id:context.id,text:phrase,translation});card.examples=items;
   });
  },{onError:e=>{$('exampleComposerError').textContent='Пример не сохранён: '+e.message;}});
  context.saving=false;
  if(!success){if(exampleComposer===context&&!$('exampleComposer').open)$('exampleComposer').showModal();return;}
+ const advancing=!!context.advance;
+ finishExampleComposer(context);
+ if(skip)return;
  try{localStorage.removeItem(EXAMPLE_DRAFT_PREFIX+context.cardId);}catch{/* Stable example IDs prevent duplicate saves if draft cleanup fails. */}
  const card=db.cards.find(c=>c.id===context.cardId);
- for(const scope of ['review','deck'])if(exampleCard(scope)?.id===card.id)renderExamples(scope,card,studyExamples(card).length-1);
- finishExampleComposer(context);showToast('Пример добавлен');
+ if(!advancing&&card)for(const scope of ['review','deck'])if(exampleCard(scope)?.id===card.id)renderExamples(scope,card,studyExamples(card).length-1);
+ showToast('Пример добавлен');
 }
 
 function clearExampleDrafts() {

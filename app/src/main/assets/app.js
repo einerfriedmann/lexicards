@@ -284,10 +284,12 @@ function recordAnswer(next,c,known) { const now=Date.now(),introduced=isNewCard(
 function rate(known) {
  if (!current || exampleComposer || $('rateBtns').classList.contains('hidden')) return;
  const id = current.id;
+ if (!ready || actionBusy) return;
+ const advance=()=>{qIndex++;drawReview();};
+ if (!known) return openExampleComposer(id,advance);
  return perform(async () => {
-  await mutateState(next => { const c = next.cards.find(c => c.id === id); if (c) recordAnswer(next,c,known); });
-  stopSpeech();const advance=()=>{qIndex++;drawReview();};
-  if(known||!openExampleComposer(id,advance))advance();
+  await mutateState(next => { const c = next.cards.find(c => c.id === id); if (c) recordAnswer(next,c,true); });
+  stopSpeech();advance();
  });
 }
 function openDeck(name) {
@@ -315,10 +317,12 @@ function revealDeckWord() {
 function rateDeckWord(known) {
  if (!deckCurrent || exampleComposer || $('deckRates').classList.contains('hidden')) return;
  const id = deckCurrent.id;
+ if (!ready || actionBusy) return;
+ const advance=()=>{deckIndex++;drawDeckWord();};
+ if (!known) return openExampleComposer(id,advance);
  return perform(async () => {
-  await mutateState(next => { const c = next.cards.find(c => c.id === id); if (c) recordAnswer(next,c,known); });
-  stopSpeech();const advance=()=>{deckIndex++;drawDeckWord();};
-  if(known||!openExampleComposer(id,advance))advance();
+  await mutateState(next => { const c = next.cards.find(c => c.id === id); if (c) recordAnswer(next,c,true); });
+  stopSpeech();advance();
  });
 }
 function openYouGlish(word,accent) {
