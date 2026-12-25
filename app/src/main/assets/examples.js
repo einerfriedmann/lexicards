@@ -112,19 +112,22 @@ function initializeExamples() {
 }
 const EXAMPLE_DRAFT_PREFIX='lexicards-example-draft-v1:';
 let exampleComposer=null;
-// Complete the saved answer explicitly; WebView close events are only a fallback.
-function finishExampleComposer(context=exampleComposer) {
+// Only a successful write can run the pending navigation callback.
+function closeExampleWindow(context) {
  if(!context||context!==exampleComposer)return false;
  exampleComposer=null;
- const advance=context.advance;context.advance=null;
  if($('exampleComposer').open)$('exampleComposer').close();
- if(advance)advance();
- renderExampleDraftResume();return true;
+ return true;
 }
 function dismissExampleComposer() {
- if(exampleComposer?.saving)return false;
- if(exampleComposer)exampleComposer.advance=null;
- return finishExampleComposer();
+ const context=exampleComposer;
+ if(!context||context.saving)return false;
+ const resume=context.resume;
+ context.advance=null;
+ if(!closeExampleWindow(context))return false;
+ if(resume)resume();
+ renderExampleDraftResume();
+ return true;
 }
 function readExampleDraft(cardId) {
  try{const value=JSON.parse(localStorage.getItem(EXAMPLE_DRAFT_PREFIX+cardId)||'null');return value&&typeof value.id==='string'&&typeof value.text==='string'&&typeof value.translation==='string'?value:null;}catch{return null;}
@@ -138,14 +141,15 @@ function renderExampleDraftResume() {
  $('resumeExamplePanel').classList.toggle('hidden',!latest);
  if(latest){$('resumeExampleLabel').textContent=latest.word;$('resumeExampleButton').onclick=()=>openExampleComposer(latest.cardId);}
 }
-function openExampleComposer(cardId,advance=null) {
+function openExampleComposer(cardId,advance=null,resume=null) {
  if(exampleComposer||!db.cards.some(c=>c.id===cardId))return false;
  const card=db.cards.find(c=>c.id===cardId),draft=readExampleDraft(cardId);
- exampleComposer={cardId,id:draft?.id||uid(),advance};
+ exampleComposer={cardId,id:draft?.id||uid(),advance,resume};
  $('exampleComposerTitle').textContent='Своя фраза для «'+card.word+'»';
  $('exampleComposerHint').textContent=advance?'Сохрани пример или нажми «Дальше без примера», чтобы подтвердить «Не знаю».':'Добавь ещё одну фразу с этим словом.';
  $('newExampleText').value=draft?.text||'';$('newExampleTranslation').value=draft?.translation||'';
  $('exampleComposerError').textContent='';$('exampleDraftStatus').textContent=draft?'Черновик восстановлен.':'';
+ $('stayOnCard').hidden=!advance;
  $('exampleComposerSkip').textContent=advance?'Дальше без примера':'Закрыть';
  stopSpeech();$('exampleComposer').showModal();$('newExampleText').focus();return true;
 }
@@ -180,7 +184,9 @@ async function saveStudyExample(skip=false) {
  context.saving=false;
  if(!success){if(exampleComposer===context&&!$('exampleComposer').open)$('exampleComposer').showModal();return;}
  const advancing=!!context.advance;
- finishExampleComposer(context);
+ if(!closeExampleWindow(context))return;
+ if(advancing)context.advance();
+ renderExampleDraftResume();
  if(skip)return;
  try{localStorage.removeItem(EXAMPLE_DRAFT_PREFIX+context.cardId);}catch{/* Stable example IDs prevent duplicate saves if draft cleanup fails. */}
  const card=db.cards.find(c=>c.id===context.cardId);

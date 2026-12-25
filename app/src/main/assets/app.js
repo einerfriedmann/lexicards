@@ -286,7 +286,16 @@ function rate(known) {
  const id = current.id;
  if (!ready || actionBusy) return;
  const advance=()=>{qIndex++;drawReview();};
- if (!known) return openExampleComposer(id,advance);
+ if (!known) {
+  const position=qIndex, offset=window.scrollY;
+  return openExampleComposer(id,advance,()=>{
+   if(activePage!=='review'||qIndex!==position||current?.id!==id)return;
+   $('answer').classList.remove('hidden');
+   $('rateBtns').classList.remove('hidden');
+   $('rateBtns').querySelector('.known-button').focus({preventScroll:true});
+   window.scrollTo(0,offset);
+  });
+ }
  return perform(async () => {
   await mutateState(next => { const c = next.cards.find(c => c.id === id); if (c) recordAnswer(next,c,true); });
   stopSpeech();advance();
@@ -319,7 +328,16 @@ function rateDeckWord(known) {
  const id = deckCurrent.id;
  if (!ready || actionBusy) return;
  const advance=()=>{deckIndex++;drawDeckWord();};
- if (!known) return openExampleComposer(id,advance);
+ if (!known) {
+  const position=deckIndex, offset=window.scrollY;
+  return openExampleComposer(id,advance,()=>{
+   if(activePage!=='deckStudy'||deckIndex!==position||deckCurrent?.id!==id)return;
+   $('deckAnswer').classList.remove('hidden');
+   $('deckRates').classList.remove('hidden');
+   $('deckRates').querySelector('.known-button').focus({preventScroll:true});
+   window.scrollTo(0,offset);
+  });
+ }
  return perform(async () => {
   await mutateState(next => { const c = next.cards.find(c => c.id === id); if (c) recordAnswer(next,c,true); });
   stopSpeech();advance();

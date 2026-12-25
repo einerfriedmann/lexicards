@@ -157,6 +157,26 @@ const server = {close() {}};
    await page.evaluate(()=>openExampleComposer(db.cards[0].id));await page.locator('#newExampleText').fill('Unfinished before clear.');await closeComposer();
    await page.evaluate(()=>resetAllData());await idle();assert.equal(await page.evaluate(()=>Object.keys(localStorage).some(key=>key.startsWith(EXAMPLE_DRAFT_PREFIX))),false);assert.equal(await page.locator('#resumeExamplePanel').isVisible(),false);
   });
+  for(const scope of ['review','deck'])await check('Touch X keeps revealed second card and permits Known: '+scope,async()=>{
+   await seed([card('first'),card('second'),card('third')]);
+   await page.evaluate(scope=>scope==='review'?startReview():openDeck('Examples'),scope);
+   const revealButton=page.locator(scope==='review'?'#revealBtn':'#deckReveal');
+   const rates=page.locator(scope==='review'?'#rateBtns':'#deckRates');
+   await revealButton.tap();await rates.locator('.known-button').tap();await idle();
+   await revealButton.tap();const before=await state();
+   for(const selector of ['#exampleComposer .icon-button','#stayOnCard']){
+    await rates.locator('.repeat-button').tap();
+    await page.locator('#newExampleText').fill('Still here');
+    await page.locator(selector).tap();await page.waitForFunction(()=>exampleComposer===null);
+    assert.deepEqual(await state(),before);
+    assert.equal(await page.evaluate(scope=>scope==='review'?current.id:deckCurrent.id,scope),'second');
+    assert.equal(await page.locator(scope==='review'?'#answer':'#deckAnswer').isVisible(),true);
+    assert.equal(await rates.isVisible(),true);
+   }
+   await rates.locator('.known-button').tap();await idle();
+   assert.deepEqual((await state()).reviews.map(r=>r.known),[true,true]);
+   assert.equal(await page.evaluate(scope=>scope==='review'?current.id:deckCurrent.id,scope),'third');
+  });
   await check('Close cancels Again, Known and Skip each record once',async()=>{
    await seed([card('one'),card('two')]);await page.evaluate(()=>{startReview();reveal();});
    const buttons=page.locator('#rateBtns button');
