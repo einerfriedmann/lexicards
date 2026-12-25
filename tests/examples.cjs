@@ -84,12 +84,12 @@ const server = {close() {}};
    await page.evaluate(()=>{window.spoken=[];window.AndroidBridge={stopSpeech:()=>{},speakText:(...args)=>spoken.push(args)};});
    await page.locator('#reviewSpeakExample').click();assert.deepEqual(await page.evaluate(()=>spoken.at(-1)),['My cat is curious.','en-US']);
   });
-  await check('Again offers a phrase, records the grade once and adds without rescheduling',async()=>{
+  await check('Again offers a phrase, records the grade only on save',async()=>{
    const before=(await state()).cards[0];await page.locator('#rateBtns button').first().click();await idle();
-   assert.equal(await page.locator('#exampleComposer').isVisible(),true);const graded=await state();assert.equal(graded.reviews.length,1);assert.ok(graded.cards[0].next>Date.now()+500000);
+   assert.equal(await page.locator('#exampleComposer').isVisible(),true);assert.equal((await state()).reviews.length,0);assert.deepEqual((await state()).cards[0],before);
    await page.locator('#newExampleText').fill('I was curious enough to ask.');await page.locator('#newExampleTranslation').fill('Мне стало любопытно, и я спросил.');
    await page.locator('#saveStudyExample').click();await idle();await page.waitForFunction(()=>exampleComposer===null);
-   const after=await state();assert.equal(after.cards[0].examples.length,before.examples.length+1);assert.equal(after.cards[0].next,graded.cards[0].next);assert.equal(after.cards[0].reps,graded.cards[0].reps);assert.equal(after.reviews.length,1);assert.equal(after.cards[0].example,before.example);assert.equal(await page.evaluate(()=>current),null);
+   const after=await state();assert.equal(after.cards[0].examples.length,before.examples.length+1);assert.ok(after.cards[0].next>Date.now()+500000);assert.equal(after.cards[0].reps,0);assert.equal(after.reviews.length,1);assert.equal(after.cards[0].example,before.example);assert.equal(await page.evaluate(()=>current),null);
   });
   await check('deck study swipes through all examples and speaks the selected UK phrase',async()=>{
    await page.evaluate(async()=>{await mutateState(next=>{next.cards[0].next=Date.now()-1;});openDeck('Examples');revealDeckWord();});
@@ -157,6 +157,15 @@ const server = {close() {}};
    await page.evaluate(()=>openExampleComposer(db.cards[0].id));await page.locator('#newExampleText').fill('Unfinished before clear.');await closeComposer();
    await page.evaluate(()=>resetAllData());await idle();assert.equal(await page.evaluate(()=>Object.keys(localStorage).some(key=>key.startsWith(EXAMPLE_DRAFT_PREFIX))),false);assert.equal(await page.locator('#resumeExamplePanel').isVisible(),false);
   });
+  await check('Close cancels Again, Known and Skip each record once',async()=>{
+   await seed([card('one'),card('two')]);await page.evaluate(()=>{startReview();reveal();});
+   const buttons=page.locator('#rateBtns button');
+   await buttons.first().click();await page.locator('#exampleComposer .icon-button').click();await idle();
+   assert.equal((await state()).reviews.length,0);assert.equal(await page.evaluate(()=>current.id),'one');
+   await buttons.last().click();await idle();assert.equal(await page.evaluate(()=>current.id),'two');
+   await page.evaluate(()=>reveal());await buttons.first().click();await page.locator('#exampleComposerSkip').click();await idle();
+   assert.deepEqual((await state()).reviews.map(r=>r.known),[true,false]);
+  });
   for(const scope of ['review','deck'])await check('Again saves and advances once without a dialog close event: '+scope,async()=>{
    await seed([card('first'),card('second'),card('third')]);
    await page.evaluate(scope=>{if(scope==='review'){startReview();reveal();}else{openDeck('Examples');revealDeckWord();}window.blockComposerClose=event=>event.stopImmediatePropagation();$('exampleComposer').addEventListener('close',window.blockComposerClose,true);},scope);
@@ -166,7 +175,7 @@ const server = {close() {}};
    await page.waitForFunction(()=>db.cards[0].examples.length===1&&!actionBusy);
    const view=await page.evaluate(scope=>({id:(scope==='review'?current:deckCurrent)?.id,index:scope==='review'?qIndex:deckIndex,composer:exampleComposer!==null,count:$(scope==='review'?'reviewCount':'deckStudyCount').textContent}),scope);
    assert.equal(view.id,'second');assert.equal(view.index,1);assert.equal(view.composer,false);assert.equal(view.count,'2 / 3');
-   assert.equal((await state()).reviews.length,1);assert.equal((await state()).cards[0].next,graded.cards[0].next);
+   assert.equal((await state()).reviews.length,1);assert.equal(graded.reviews.length,0);assert.ok((await state()).cards[0].next>Date.now()+500000);
    await page.evaluate(()=>{$('exampleComposer').removeEventListener('close',window.blockComposerClose,true);});
    await page.evaluate(scope=>scope==='review'?reveal():revealDeckWord(),scope);await rates.locator('button').first().click();await idle();
    await page.evaluate(()=>{$('exampleComposer').dispatchEvent(new Event('close'));});
@@ -186,7 +195,7 @@ const server = {close() {}};
    await page.evaluate(async()=>{window.rejectExampleWrite(new Error('simulated pending write failure'));await window.pendingExampleSave;idbPut=window.originalExampleWrite;});
    assert.deepEqual(await state(),graded);assert.match(await page.locator('#exampleComposerError').textContent(),/simulated pending write failure/);assert.equal(await page.locator('#newExampleText').inputValue(),'Keep this phrase on failure.');
    await page.locator('#saveStudyExample').click();await idle();await page.waitForFunction(()=>current?.id==='retry-second');
-   assert.equal((await state()).reviews.length,1);assert.equal((await state()).cards[0].next,graded.cards[0].next);assert.equal((await state()).cards[0].examples.length,1);
+   assert.equal((await state()).reviews.length,1);assert.equal(graded.reviews.length,0);assert.ok((await state()).cards[0].next>Date.now()+500000);assert.equal((await state()).cards[0].examples.length,1);
   });
   await check('Focus editor and bottom sheet fit narrow phones',async()=>{
    await seed([]);
