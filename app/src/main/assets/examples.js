@@ -149,7 +149,6 @@ function openExampleComposer(cardId,advance=null,resume=null) {
  $('exampleComposerHint').textContent=advance?'Сохрани пример или нажми «Дальше без примера», чтобы подтвердить «Не знаю».':'Добавь ещё одну фразу с этим словом.';
  $('newExampleText').value=draft?.text||'';$('newExampleTranslation').value=draft?.translation||'';
  $('exampleComposerError').textContent='';$('exampleDraftStatus').textContent=draft?'Черновик восстановлен.':'';
- $('stayOnCard').hidden=!advance;
  $('exampleComposerSkip').textContent=advance?'Дальше без примера':'Закрыть';
  stopSpeech();$('exampleComposer').showModal();$('newExampleText').focus();return true;
 }

@@ -164,7 +164,8 @@ const server = {close() {}};
    const rates=page.locator(scope==='review'?'#rateBtns':'#deckRates');
    await revealButton.tap();await rates.locator('.known-button').tap();await idle();
    await revealButton.tap();const before=await state();
-   for(const selector of ['#exampleComposer .icon-button','#stayOnCard']){
+   {
+    const selector='#exampleComposer .icon-button';
     await rates.locator('.repeat-button').tap();
     await page.locator('#newExampleText').fill('Still here');
     await page.locator(selector).tap();await page.waitForFunction(()=>exampleComposer===null);
