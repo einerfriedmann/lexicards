@@ -210,13 +210,15 @@ class MainActivity : ComponentActivity() {
                 incoming.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text
             )
         } catch (e: Exception) { notice("Не удалось принять текст: ${e.message}"); return }
+        val field = incoming.getStringExtra(ShareTarget.EXTRA_FIELD)
+            ?.takeIf { it == "word" || it == "example" }
         if (shared == null) { notice("Выдели текст и отправь его в LexiCards через «Поделиться»."); return }
         io.execute {
             try {
                 synchronized(SHARE_LOCK) {
                     val inbox = JSONArray(sharePreferences.getString("pending", "[]"))
                     check(inbox.length() < 20) { "Сначала обработай тексты, уже отправленные в LexiCards." }
-                    inbox.put(JSONObject().put("id", UUID.randomUUID().toString()).put("text", shared))
+                    inbox.put(JSONObject().put("id", UUID.randomUUID().toString()).put("text", shared).put("field", field))
                     check(sharePreferences.edit().putString("pending", inbox.toString()).commit()) {
                         "Не хватает места для сохранения текста."
                     }
@@ -267,7 +269,56 @@ class MainActivity : ComponentActivity() {
         } catch (_: Exception) { notice("Не удалось открыть YouGlish. Установи браузер и проверь подключение к интернету.") }
     }
 
+    private val lookupBusy = AtomicBoolean(false)
+
+    private val exampleTranslations = Executors.newSingleThreadExecutor()
+
     inner class NativeBridge {
+        @JavascriptInterface fun floatingScan() = runOnUiThread {
+            startActivity(launchScan(this@MainActivity))
+        }
+
+        @JavascriptInterface fun scanImage() = runOnUiThread {
+            try { startActivity(launchScan(this@MainActivity,true)) }
+            catch (_:Exception){ notice("Не удалось открыть выбор снимка.") }
+        }
+
+        @JavascriptInterface fun offlineLookup(word:String,request:Int) {
+            io.execute {
+                val data = runCatching { Offline.read(assets,word)?.toString() }.getOrNull() ?: "null"
+                runOnUiThread {
+                    if (!isDestroyed && !isFinishing) webView.evaluateJavascript(
+                        "window.offlineDone?.($request,JSON.parse(" + JSONObject.quote(data) + "))",null)
+                }
+            }
+        }
+        @JavascriptInterface fun translateExample(phrase: String, request: Int) {
+            if (phrase.length > 500 || exampleTranslations.isShutdown) return
+            exampleTranslations.execute {
+                val translation = WordLookup.translate(phrase).orEmpty()
+                runOnUiThread {
+                    if (!isDestroyed && !isFinishing) {
+                        val quoted = JSONObject.quote(translation)
+                        webView.evaluateJavascript("window.exampleTranslated?.($request, $quoted)", null)
+                    }
+                }
+            }
+        }
+
+        @JavascriptInterface fun lookupEnglish(word: String, request: Int): Boolean {
+            if (!lookupBusy.compareAndSet(false, true)) return false
+            Thread {
+                val result = try { WordLookup.search(word) } finally { lookupBusy.set(false) }
+                runOnUiThread {
+                    if (!isDestroyed && !isFinishing) {
+                        val data = JSONObject.quote(result.toString())
+                        webView.evaluateJavascript("window.lookupDone?.($request, JSON.parse($data))", null)
+                    }
+                }
+            }.start()
+            return true
+        }
+
         // Peek + acknowledge: remove a request only after the editor durably saved it.
         @JavascriptInterface fun peekSharedText(): String = synchronized(SHARE_LOCK) {
             try { JSONArray(sharePreferences.getString("pending", "[]")).optJSONObject(0)?.toString() ?: "null" }
@@ -290,6 +341,21 @@ class MainActivity : ComponentActivity() {
             val payload = csvPayload ?: "{\"files\":[],\"errors\":[]}"
             csvPayload = null
             return payload
+        }
+        @JavascriptInterface fun openWiktionary(value: String) = runOnUiThread {
+            val term = value.trim().lowercase(Locale.ENGLISH).replace(" ", "_")
+            if (term.length !in 1..100) return@runOnUiThread
+            val url = Uri.parse("https://en.wiktionary.org/wiki/").buildUpon().appendPath(term).fragment("English").build()
+            try { startActivity(Intent(Intent.ACTION_VIEW, url)) }
+            catch (_: Exception) { notice("Не удалось открыть браузер.") }
+        }
+        @JavascriptInterface fun openCambridge(value: String) = runOnUiThread {
+            val word = value.trim().lowercase(Locale.ENGLISH)
+            if (word.isBlank() || word.length > 100) return@runOnUiThread
+            val url = Uri.parse("https://dictionary.cambridge.org/dictionary/english-russian/")
+                .buildUpon().appendPath(word.replace(Regex("\\s+"), "-")).build()
+            try { startActivity(Intent(Intent.ACTION_VIEW, url)) }
+            catch (_: Exception) { notice("Не удалось открыть браузер.") }
         }
         @JavascriptInterface fun openExternalUrl(url: String) = runOnUiThread { openYouGlish(url) }
         @JavascriptInterface fun openTtsSettings() = runOnUiThread {
@@ -421,7 +487,9 @@ class MainActivity : ComponentActivity() {
         fileChooserCallback?.onReceiveValue(null); fileChooserCallback = null
         if (::webView.isInitialized) { webView.removeJavascriptInterface("AndroidBridge"); webView.destroy() }
         tts?.stop(); tts?.shutdown(); tts = null
+        exampleTranslations.shutdownNow()
         io.shutdown()
         super.onDestroy()
     }
 }
+
