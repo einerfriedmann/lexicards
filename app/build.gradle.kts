@@ -16,9 +16,9 @@ android {
         applicationId = "com.lexicards.app.next"
         minSdk = 26
         targetSdk = 35
-        versionCode = 29
+        versionCode = 30
         manifestPlaceholders["appLabel"] = "LexiCards New"
-        versionName = "0.16.3"
+        versionName = "0.16.4"
     }
     buildTypes.getByName("debug") {
         applicationIdSuffix = ".sharepreview"

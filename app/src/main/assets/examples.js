@@ -141,6 +141,40 @@ function renderExampleDraftResume() {
  $('resumeExamplePanel').classList.toggle('hidden',!latest);
  if(latest){$('resumeExampleLabel').textContent=latest.word;$('resumeExampleButton').onclick=()=>openExampleComposer(latest.cardId);}
 }
+function logStudyIssue(step,error) {
+ try {
+  const key='lexicards-study-errors-v1';
+  const events=JSON.parse(localStorage.getItem(key)||'[]');
+  events.push({at:Date.now(),step,type:error?.name||'Mismatch'});
+  localStorage.setItem(key,JSON.stringify(events.slice(-30)));
+ } catch {}
+}
+function studyTarget(scope,id,position) {
+ const deck=scope==='deck', session=deck?deckQueue:queue;
+ const sameSession=()=>session===(deck?deckQueue:queue);
+ const index=()=>deck?deckIndex:qIndex;
+ const selected=()=>deck?deckCurrent:current;
+ const valid=()=>sameSession()&&index()===position&&selected()?.id===id;
+ function advance(){
+  if(!sameSession()||index()<position||index()>position+1)return;
+  // Absolute position makes retries independent of the number of draw attempts.
+  if(deck){deckIndex=position+1;drawDeckWord();}
+  else {qIndex=position+1;drawReview();}
+ }
+ function correct(){
+  if(!sameSession())return true;
+  const i=index(), card=selected();
+  if(i<=position||card?.id===id)return false;
+  return i>=session.length ? !card : card?.id===session[i]&&$(deck?'deckWord':'frontWord').textContent===card.word;
+ }
+ return {valid,finish(){
+  for(let n=0;n<2;n++){
+   try {advance();if(correct())return;logStudyIssue(scope+'-position');}
+   catch(e){logStudyIssue(scope+'-draw',e);}
+  }
+  showToast('Ответ сохранён. Открой тренировку заново.');
+ }};
+}
 function openExampleComposer(cardId,advance=null,resume=null) {
  if(exampleComposer||!db.cards.some(c=>c.id===cardId))return false;
  const card=db.cards.find(c=>c.id===cardId),draft=readExampleDraft(cardId);
@@ -171,6 +205,7 @@ async function saveStudyExample(skip=false) {
  if(!exampleComposer||exampleComposer.saving||actionBusy)return;
  const context=exampleComposer,phrase=$('newExampleText').value.trim(),translation=$('newExampleTranslation').value.trim();
  if(!skip&&!phrase){$('exampleComposerError').textContent='Напиши фразу с этим словом.';$('newExampleText').focus();return;}
+ if(context.advance&&!context.advance.valid()){logStudyIssue('stale');$('exampleComposerError').textContent='Карточка сменилась. Закрой окно и открой тренировку заново.';return;}
  context.saving=true;
  const success=await perform(async()=>{
   await mutateState(next=>{
@@ -179,12 +214,12 @@ async function saveStudyExample(skip=false) {
    if(skip)return;
    const items=cardExamples(card);if(!items.some(e=>e.id===context.id))items.push({id:context.id,text:phrase,translation});card.examples=items;
   });
- },{onError:e=>{$('exampleComposerError').textContent='Пример не сохранён: '+e.message;}});
+ },{skipExamples:true,onError:e=>{$('exampleComposerError').textContent='Пример не сохранён: '+e.message;}});
  context.saving=false;
  if(!success){if(exampleComposer===context&&!$('exampleComposer').open)$('exampleComposer').showModal();return;}
  const advancing=!!context.advance;
+ if(advancing)context.advance.finish();
  if(!closeExampleWindow(context))return;
- if(advancing)context.advance();
  renderExampleDraftResume();
  if(skip)return;
  try{localStorage.removeItem(EXAMPLE_DRAFT_PREFIX+context.cardId);}catch{/* Stable example IDs prevent duplicate saves if draft cleanup fails. */}

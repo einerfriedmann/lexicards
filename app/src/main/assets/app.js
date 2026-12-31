@@ -125,7 +125,8 @@ async function commitState(state) {
 }
 function mutateState(change) {
  const operation = persistChain.catch(() => {}).then(async () => {
-  const next = clone(db); await change(next); await commitState(next); renderAll();
+  const next = clone(db); await change(next); await commitState(next);
+  try { renderAll(); } catch(e) { logStudyIssue("refresh",e); }
  });
  persistChain = operation; return operation;
 }
@@ -136,7 +137,7 @@ async function perform(action,options={}) {
  buttons.forEach(([b]) => { b.disabled = true; });
  try { await action(); return true; }
  catch (e) { console.error(e); if(options.onError)options.onError(e);else alert('Не удалось выполнить действие: ' + e.message + '\nТекущие данные сохранены без изменений.'); return false; }
- finally { actionBusy = false; buttons.forEach(([b,disabled]) => { b.disabled = disabled; }); if(ready)for(const scope of ['review','deck']){const card=exampleCard(scope);if(card)renderExamples(scope,card);} }
+ finally { actionBusy = false; buttons.forEach(([b,disabled]) => { b.disabled = disabled; }); if(ready&&!options.skipExamples)for(const scope of ['review','deck']){const card=exampleCard(scope);if(card)renderExamples(scope,card);} }
 }
 async function bootstrap() {
  try {
@@ -288,7 +289,7 @@ function rate(known) {
  const advance=()=>{qIndex++;drawReview();};
  if (!known) {
   const position=qIndex, offset=window.scrollY;
-  return openExampleComposer(id,advance,()=>{
+  return openExampleComposer(id,studyTarget('review',id,position),()=>{
    if(activePage!=='review'||qIndex!==position||current?.id!==id)return;
    $('answer').classList.remove('hidden');
    $('rateBtns').classList.remove('hidden');
@@ -330,7 +331,7 @@ function rateDeckWord(known) {
  const advance=()=>{deckIndex++;drawDeckWord();};
  if (!known) {
   const position=deckIndex, offset=window.scrollY;
-  return openExampleComposer(id,advance,()=>{
+  return openExampleComposer(id,studyTarget('deck',id,position),()=>{
    if(activePage!=='deckStudy'||deckIndex!==position||deckCurrent?.id!==id)return;
    $('deckAnswer').classList.remove('hidden');
    $('deckRates').classList.remove('hidden');
